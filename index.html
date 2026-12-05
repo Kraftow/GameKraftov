@@ -238,6 +238,19 @@
   .grid > .tile:last-child:nth-child(odd) { grid-column:span 2; }
   .sy.dim { opacity:.22; background:#00000055; }
   /* ---- «Монетный удар»: Hold and Win ---- */
+
+  .shjp { display:none; grid-template-columns:1fr 1fr; gap:6px 8px; margin:10px auto 0; max-width:340px; }
+  .shjp.on { display:grid; }
+  .shlogo { grid-column:1/3; text-align:center; font-weight:900; font-style:italic; font-size:26px; letter-spacing:1px; color:#ffd23a; -webkit-text-stroke:1px #7a3b00; text-shadow:0 3px 0 #b8610a, 0 0 18px #ffb300aa; }
+  .shlogo i { color:#ff3b2f; font-style:normal; margin-right:4px; }
+  .shj { display:flex; align-items:center; gap:6px; background:#000c; border:2px solid #ffd76a; border-radius:10px; padding:3px 8px; font-weight:900; font-size:15px; box-shadow:0 0 8px #ffd76a55; }
+  .shj span { font-size:20px; } .shj.hit { animation:teasep .4s ease-in-out infinite alternate; }
+  .machine.sh { background:linear-gradient(180deg,#0a1040,#04061c); border:3px solid #8a93c9; box-shadow:0 0 26px #3a4bd0aa, inset 0 0 18px #000a; position:relative; }
+  .machine.sh .reel { background:#050626; border:2px solid #2b3070; border-radius:6px; }
+  .sy .sh7 { font-weight:900; font-style:italic; color:#e0121c; font-size:calc(var(--cs)*.5); -webkit-text-stroke:2px #fff; text-shadow:0 2px 0 #700; letter-spacing:-3px; }
+  .sy .shd { font-weight:900; color:#ffd23a; font-size:calc(var(--cs)*.55); text-shadow:0 2px 0 #8a5a00, 0 0 8px #ffb300; letter-spacing:-4px; }
+  .sy .shs { filter:hue-rotate(250deg) saturate(1.6); }
+  .shx2 { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:calc(var(--cs)*1.2); font-weight:900; font-style:italic; color:#e0121c; -webkit-text-stroke:2px #ffd23a; text-shadow:0 0 24px #ffd23a; pointer-events:none; z-index:5; animation:bob 1s ease-in-out infinite; }
   .csjp { display:none; grid-template-columns:1fr 1fr; gap:6px 8px; margin:10px auto 0; max-width:340px; }
   .csjp.on { display:grid; }
   .cslogo { grid-column:1/-1; text-align:center; font-size:30px; font-weight:900; font-style:italic; letter-spacing:1px; line-height:1;
@@ -501,7 +514,7 @@
     <div class="tile t-pha" data-open="5" data-slot="pharaoh"><span class="bd hot">NEW</span><div class="ic">🏺</div><div class="tt">Золото Фараона</div><div class="ts">5×3 · 10 линий · x900</div></div>
     <div class="tile t-spc" data-open="5" data-slot="space"><span class="bd hot">NEW</span><div class="ic">🚀</div><div class="tt">Космо-Рейс</div><div class="ts">4×3 · 8 линий · x300</div></div>
     <div class="tile t-cdy" data-open="5" data-slot="candy"><span class="bd hot">NEW</span><div class="ic">🍭</div><div class="tt">Сладкая жизнь</div><div class="ts">3×3 · 9 линий · x400</div></div>
-    <div class="tile t-sh" data-open="5" data-slot="superhot"><span class="bd hot">27 ЛИНИЙ</span><div class="ic">🔥</div><div class="tt">Супер Хот</div><div class="ts">3×3 · 27 линий · ⭐ скаттер</div></div>
+    <div class="tile t-sh" data-open="5" data-slot="superhot"><span class="bd hot">27 ЛИНИЙ</span><div class="ic">🔥</div><div class="tt">Супер Хот</div><div class="ts">3×3 · 27 путей · 4 джекпота</div></div>
     <div class="tile t-cs" data-open="5" data-slot="coinstrike"><span class="bd hot">HOLD &amp; WIN</span><div class="ic">💰</div><div class="tt">Монетный удар</div><div class="ts">3×3 · бонус-игра · GRAND x1000</div></div>
   </div>
 
@@ -582,6 +595,9 @@
     <div class="csjp" id="cs_jp"><div class="cslogo">COIN <i>STRIKE</i></div>
       <div class="jp GRAND"><small>GRAND</small><b id="jp_GRAND">0</b></div><div class="jp MAJOR"><small>MAJOR</small><b id="jp_MAJOR">0</b></div>
       <div class="jp MINOR"><small>MINOR</small><b id="jp_MINOR">0</b></div><div class="jp MINI"><small>MINI</small><b id="jp_MINI">0</b></div></div>
+    <div class="shjp" id="sh_jp"><div class="shlogo"><i>7</i>SUPREME HOT</div>
+      <div class="shj"><span>♠️</span><b id="shj_spade">0</b></div><div class="shj"><span>♥️</span><b id="shj_heart">0</b></div>
+      <div class="shj"><span>♦️</span><b id="shj_diamond">0</b></div><div class="shj"><span>♣️</span><b id="shj_club">0</b></div></div>
     <div class="machine" id="machine"></div>
     <div class="slwin" id="sl_win"></div>
     <input id="slbet" type="number" inputmode="numeric" min="1" placeholder="Ставка" value="10">
@@ -1521,8 +1537,14 @@ function csCoin(d, k, strike, val) {                  // k: число (x ста
   else if (j) { b.textContent = j; b.style.fontSize = "calc(var(--cs)*.2)"; } else csFit(b, csFmt(+k * csBet));
   c.appendChild(b); d.appendChild(c);
 }
+const SHSYM = { cherry: "🍒", apricot: "🍊", apple: "🍎", grapes: "🍇", bell: "🔔", star: "⭐" };
 const mkSym = (s, m) => {
   const d = document.createElement("div"); d.className = "sy"; d.dataset.s = s; d.dataset.m = m || 1;
+  if (s === "seven" || s === "dollar" || s === "star" || s === "bar" || SHSYM[s]) {
+    if (s === "bar") { d.classList.add("bar"); d.innerHTML = "<span>BAR</span><span>BAR</span>"; }
+    else { const e = document.createElement("span"); if (s === "seven") { e.className = "sh7"; e.textContent = "77"; } else if (s === "dollar") { e.className = "shd"; e.textContent = "$$"; } else { e.textContent = SHSYM[s]; if (s === "star") e.className = "shs"; } d.appendChild(e); }
+    return d;
+  }
   if (s[0] === "@") { const im = document.createElement("img"); im.src = "/static/" + s.slice(1) + ".png"; im.alt = ""; d.appendChild(im); }
   else if (s === "BAR") { d.classList.add("bar"); d.innerHTML = "<span>BAR</span><span>BAR</span>"; }
   else if (s.startsWith("c:")) csCoin(d, s.slice(2));
@@ -1532,6 +1554,8 @@ const mkSym = (s, m) => {
   return d;
 };
 const slLabel = s => {
+  if (s === "seven") return document.createTextNode("77"); if (s === "dollar") return document.createTextNode("$$"); if (s === "bar") return document.createTextNode("BAR");
+  if (SHSYM[s]) return document.createTextNode(SHSYM[s]);
   if (s[0] !== "@") return document.createTextNode(s);
   const i = document.createElement("img"); i.src = "/static/" + s.slice(1) + ".png";
   i.style.cssText = "width:28px;height:28px;vertical-align:middle;border-radius:7px;object-fit:cover"; return i;
@@ -1555,6 +1579,7 @@ async function slLoad() {
 
 function csJp() {
   const b = parseInt($("slbet").value, 10) || 0; csBet = Math.max(b, 1);
+  if (SL && SL.superhot) SL.superhot.jackpots.forEach(([n, x]) => { const e = $("shj_" + n); if (e) e.textContent = csFmt(x * b); });
   if (SL && SL.coinstrike) SL.coinstrike.jackpots.forEach(([n, x]) => { const e = $("jp_" + n); if (e) e.textContent = csFmt(x * b); });
 }
 $("slbet").addEventListener("input", csJp);
@@ -1568,7 +1593,7 @@ function slSelect(k) {
   const inner = Math.min(360, window.innerWidth - 32) - 32 - 26 - (c.reels - 1) * 6;
   slCS = Math.max(34, Math.min(c.rows === 1 ? 96 : c.reels <= 3 ? (c.hold ? 92 : 78) : 64, Math.floor(inner / c.reels)));
   const m = $("machine"); m.style.setProperty("--cs", slCS + "px"); m.innerHTML = ""; slReels = [];
-  m.className = "machine" + (c.hold ? " cs" : ""); $("cs_jp").classList.toggle("on", !!c.hold); csJp();
+  m.className = "machine" + (c.hold ? " cs" : "") + (c.ways ? " sh" : ""); $("cs_jp").classList.toggle("on", !!c.hold); $("sh_jp").classList.toggle("on", !!c.ways); csJp();
   for (let r = 0; r < c.reels; r++) {
     const reel = document.createElement("div"); reel.className = "reel"; reel.style.height = `calc(var(--cs) * ${c.rows})`;
     const rs = document.createElement("div"); rs.className = "rs";
@@ -1576,7 +1601,7 @@ function slSelect(k) {
     reel.appendChild(rs); m.appendChild(reel); slReels.push(reel);
   }
   $("sl_win").textContent = ""; $("sl_win").className = "slwin"; $("slmsg").textContent = "";
-  $("sl_info").textContent = c.info + (c.lines === 1 ? ` Минимальная ставка: ${c.min_bet} 🪙.` : ` Ставка делится на ${c.lines} линий, минимум ${c.min_bet} 🪙.`);
+  $("sl_info").textContent = c.info + (c.ways ? ` Минимальная ставка: ${c.min_bet} 🪙. Четыре джекпота мастей ♠ ♥ ♦ ♣ выпадают случайно на любом вращении.` : c.lines === 1 ? ` Минимальная ставка: ${c.min_bet} 🪙.` : ` Ставка делится на ${c.lines} линий, минимум ${c.min_bet} 🪙.`);
   slTurboUI();
   const pt = $("sl_pay"); pt.innerHTML = "";
   c.symbols.forEach(sym => {
@@ -1587,6 +1612,7 @@ function slSelect(k) {
     b.textContent = Object.keys(c.pay[sym]).map(Number).sort((x, y) => x - y).map(n => `${n} шт — x${c.pay[sym][n]}`).join(" · ");
     row.append(a, b); pt.appendChild(row);
   });
+  if (c.ways) { const jr = document.createElement("div"); jr.style.cssText = "margin-top:8px;line-height:1.5"; jr.textContent = "🎰 Джекпоты: " + c.jackpots.map(j => ({spade:"♠",heart:"♥",diamond:"♦",club:"♣"}[j[0]]) + " x" + j[1]).join(" · ") + ". 9 одинаковых фруктов (виноград, абрикос, яблоко, вишня) на всём поле — общий выигрыш x2."; pt.appendChild(jr); }
   if (c.scatter) {
     const row = document.createElement("div"); row.className = "logrow";
     const a = document.createElement("span"); a.append(slLabel(c.scatter.sym), " (скаттер)");
@@ -1595,7 +1621,7 @@ function slSelect(k) {
     row.append(a, b); pt.appendChild(row);
   }
   const note = document.createElement("div"); note.style.cssText = "opacity:.6;margin-top:6px";
-  note.textContent = "x — множитель ставки на одну линию.";
+  note.textContent = c.ways ? "x — множитель ставки за каждый путь; выигрыши по разным путям складываются." : "x — множитель ставки на одну линию.";
   pt.appendChild(note);
   if (c.hold) {
     const hn = document.createElement("div"); hn.style.cssText = "margin-top:8px;line-height:1.5";
@@ -1857,9 +1883,19 @@ async function slSpin() {
   }
   setBal(data.balance);
   hitWins(data.wins);
+  if (data.x2) { const d = document.createElement("div"); d.className = "shx2"; d.textContent = "x2"; mch.appendChild(d); setTimeout(() => d.remove(), 2200); }
+  if (data.jackpot) {
+    const jn = { spade: "♠", heart: "♥", diamond: "♦", club: "♣" }[data.jackpot.suit], je = $("shj_" + data.jackpot.suit);
+    if (je) je.parentElement.classList.add("hit"); setTimeout(() => je && je.parentElement.classList.remove("hit"), 5000);
+    SFX.bigWin(); win.classList.add("big");
+    win.textContent = `🎰 ДЖЕКПОТ ${jn} x${data.jackpot.x}! +${data.payout.toLocaleString("ru-RU")} 🪙`;
+    msg.textContent = `Джекпот ${jn}: +${data.jackpot.pay.toLocaleString("ru-RU")} 🪙` + (data.base_payout ? ` · линии: +${data.base_payout.toLocaleString("ru-RU")} 🪙` : "");
+    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+    slOk = true; slBusy = false; $("sl_spin").disabled = false; return;
+  }
   if (data.payout > 0) {
     const x = Math.round(data.payout / bet * 10) / 10, big = data.payout >= bet * 20;
-    win.textContent = `${big ? "🔥 БОЛЬШОЙ ВЫИГРЫШ! " : "🎉 "}+${data.payout} 🪙 (x${x})`;
+    win.textContent = `${big ? "🔥 БОЛЬШОЙ ВЫИГРЫШ! " : "🎉 "}+${data.payout} 🪙 (x${x})` + (data.x2 ? " · x2!" : "");
     if (big) win.classList.add("big");
     big ? SFX.bigWin() : SFX.win();
     msg.textContent = free ? `🎁 Бесплатное вращение: +${data.payout} 🪙 на баланс`

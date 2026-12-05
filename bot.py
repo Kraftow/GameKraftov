@@ -1307,16 +1307,61 @@ SLOTS["candy"] = {
     "info": "3 барабана × 3 ряда, 9 линий. Две 🍬 слева — уже выигрыш, три 🍫 — джекпот x400!",
 }
 
-# 8) «Супер Хот»: 3×3, 27 линий (все возможные комбинации рядов), звезда-скаттер платит где угодно
+# ==== SUPREME HOT BEGIN ====
+# 8) «Supreme Hot»: 3×3, Reel Ways Pay (27 путей), отдельный экран в стиле оригинала.
+#    Выигрыш — 3 одинаковых символа на трёх барабанах подряд, в любых рядах. Каждый путь платит «х ставки»,
+#    выигрыши по разным путям складываются. 9 одинаковых фруктов на всём поле — общий выигрыш x2.
+#    Четыре джекпота мастей (♦ ♣ ♥ ♠) — случайные, выплата = множитель × ставка; шанс «1 из N» на каждое вращение.
+SH_FRUITS = ("cherry", "apricot", "apple", "grapes")
+SH_PAY = {"cherry": 2, "apricot": 2, "apple": 2, "grapes": 2, "bell": 16, "star": 16, "bar": 20, "dollar": 40, "seven": 60}
+SH_STRIP_COUNTS = [      # у каждого барабана своя лента (по 40 позиций); подбор — RTP базовой игры ≈ 91.2%
+    {"cherry": 13, "apricot": 5, "apple": 3, "grapes": 10, "bell": 1, "star": 3, "bar": 3, "dollar": 1, "seven": 1},
+    {"cherry": 1, "apricot": 3, "apple": 13, "grapes": 4, "bell": 9, "star": 4, "bar": 1, "dollar": 4, "seven": 1},
+    {"cherry": 11, "apricot": 13, "apple": 5, "grapes": 6, "bell": 1, "star": 1, "bar": 1, "dollar": 1, "seven": 1},
+]
+SH_JACKPOTS = [          # (ключ масти, x ставки, шанс «1 из N» на вращение) — по убыванию; суммарно ≈ +3.3% к RTP
+    ("spade", 2500, 300000), ("heart", 500, 60000), ("club", 100, 12000), ("diamond", 25, 3000),
+]
+
 SLOTS["superhot"] = {
-    "name": "Супер Хот", "emoji": "🔥", "reels": 3, "rows": 3,
+    "name": "Supreme Hot", "emoji": "🔥", "reels": 3, "rows": 3,
     "lines": [[a, b, c] for a in range(3) for b in range(3) for c in range(3)],
-    "strip": _strip({"🍒": 7, "🍋": 7, "🍊": 6, "🍇": 5, "🍉": 4, "🔔": 3, "7️⃣": 2, "⭐": 2}, 88),
-    "wild": None,
-    "pay": {"🍒": {3: 16}, "🍋": {3: 21}, "🍊": {3: 32}, "🍇": {3: 48}, "🍉": {3: 84}, "🔔": {3: 210}, "7️⃣": {3: 850}},
-    "scatter": {"sym": "⭐", "pay": {3: 3, 4: 8, 5: 25, 6: 100, 7: 300, 8: 700, 9: 1500}},
-    "info": "3 барабана × 3 ряда, 27 линий — учитываются все комбинации рядов. ⭐ — скаттер: 3 и более звёзд в любом месте платят множитель общей ставки.",
+    "strips": [_strip(cnt, 500 + i) for i, cnt in enumerate(SH_STRIP_COUNTS)],
+    "wild": None, "ways": True, "min_bet": 1,
+    "pay": {k: {3: v} for k, v in SH_PAY.items()},
+    "jackpots": SH_JACKPOTS,
+    "info": ("3 барабана × 3 ряда, Reel Ways Pay: 27 путей выплат. Три одинаковых символа на трёх барабанах подряд (в любых рядах) — выигрыш, "
+             "выигрыши по разным путям складываются. 9 одинаковых фруктов на всём поле — общий выигрыш x2."),
 }
+
+
+def sh_spin(cfg: dict):
+    """Один спин «Supreme Hot» -> (сетка[ряд][барабан], выигрыши, сумма в «ставках», x2?, джекпот или None).
+    Выигрыш по символу = множитель × число путей (произведение числа таких символов на барабанах)."""
+    grid = [[None] * 3 for _ in range(3)]
+    for c in range(3):
+        s = cfg["strips"][c]
+        stop = secrets.randbelow(len(s))
+        for r in range(3):
+            grid[r][c] = s[(stop + r) % len(s)]
+    wins, total = [], 0
+    for sym, table in cfg["pay"].items():
+        cols = [[r for r in range(3) if grid[r][c] == sym] for c in range(3)]
+        if all(cols):
+            ways = len(cols[0]) * len(cols[1]) * len(cols[2])
+            pay = table[3] * ways
+            wins.append({"sym": sym, "ways": ways, "pay": pay, "cells": [[r, c] for c in range(3) for r in cols[c]]})
+            total += pay
+    x2 = bool(total) and grid[0][0] in SH_FRUITS and all(grid[r][c] == grid[0][0] for r in range(3) for c in range(3))
+    if x2:
+        total *= 2
+    jp = None
+    for name, x, n in cfg["jackpots"]:
+        if secrets.randbelow(n) == 0:
+            jp = {"suit": name, "x": x}
+            break
+    return grid, wins, total, x2, jp
+# ==== SUPREME HOT END ====
 
 # 9) «Монетный удар» (Coin Strike: Hold and Win): 3×3, 5 линий + бонус-игра с респинами
 #    Бонус-игра: монета-Бонус хотя бы на каждом из 3 барабанов -> монеты фиксируются, 3 респина (каждый новый символ обновляет до 3).
@@ -1431,9 +1476,13 @@ def slot_public(key: str) -> dict:
     syms = sorted(cfg["pay"], key=lambda s: -max(cfg["pay"][s].values()))
     out = {
         "name": cfg["name"], "emoji": cfg["emoji"], "reels": cfg["reels"], "rows": cfg["rows"],
-        "lines": len(cfg["lines"]), "min_bet": len(cfg["lines"]), "wild": cfg["wild"],
+        "lines": len(cfg["lines"]), "min_bet": cfg.get("min_bet", len(cfg["lines"])), "wild": cfg["wild"],
         "symbols": syms, "pay": cfg["pay"], "info": cfg["info"], "bonus": bool(cfg.get("bonus")),
     }
+    if cfg.get("ways"):
+        out["ways"] = True
+        out["fruits"] = list(SH_FRUITS)
+        out["jackpots"] = [[n, x] for n, x, _ in cfg["jackpots"]]
     if cfg.get("bonus"):
         out["bonus_spins"] = BONUS_SPINS
         out["mults"] = WILD_MULTS
@@ -1462,6 +1511,7 @@ async def slot_spin_api(req: Request):
     if cfg is None:
         return JSONResponse({"error": "bad_bet"}, status_code=400)
     n_lines = len(cfg["lines"])
+    min_bet = cfg.get("min_bet", n_lines)            # у слотов с путями (Supreme Hot) минимум — 1 монета
     pack_id = body.get("pack_id")
     free = pack_id is not None                       # бесплатное вращение: фриспин или фрибет
     bet = 0
@@ -1475,7 +1525,7 @@ async def slot_spin_api(req: Request):
             bet = int(body.get("bet"))
         except (TypeError, ValueError):
             return JSONResponse({"error": "bad_bet"}, status_code=400)
-        if bet < n_lines or bet > MAX_BET:           # минимум 1 монета на линию
+        if bet < min_bet or bet > MAX_BET:           # минимум 1 монета на линию
             return JSONResponse({"error": "bad_bet"}, status_code=400)
     with db_lock:  # атомарно: проверка баланса + списание/начисление
         if is_banned(uid):
@@ -1489,8 +1539,8 @@ async def slot_spin_api(req: Request):
             if not pk:
                 return JSONResponse({"error": "no_pack", "packs": packs_nolock(uid)}, status_code=409)
             bet = pk[0]
-            if bet < n_lines:
-                return JSONResponse({"error": "pack_bet_low", "need": n_lines}, status_code=400)
+            if bet < min_bet:
+                return JSONResponse({"error": "pack_bet_low", "need": min_bet}, status_code=400)
         else:
             bal = get_balance(uid)
             if bet > bal:
@@ -1527,6 +1577,22 @@ async def slot_spin_api(req: Request):
             payout = min(base + hold_pay, bet * MAX_WIN_X)
             result = {"grid": grid, "wins": wins, "base_payout": base, "hold": hold}
             tag = " +hold" if hold else ""
+        elif cfg.get("ways"):                                         # Supreme Hot: 27 путей + джекпоты мастей
+            best = None
+            for _ in range(tries):                                    # режим удачи: лучший из нескольких запусков
+                sp = sh_spin(cfg)
+                score = sp[2] + (sp[4]["x"] if sp[4] else 0)
+                if best is None or score > best[0]:
+                    best = (score, sp)
+            grid, wins, total, x2, jp = best[1]
+            for w in wins:
+                w["win"] = bet * w["pay"]
+            if jp:
+                jp["pay"] = bet * jp["x"]
+            base = bet * total
+            payout = base + (jp["pay"] if jp else 0)
+            result = {"grid": grid, "wins": wins, "x2": x2, "jackpot": jp, "base_payout": base}
+            tag = f" +jackpot {jp['suit']}" if jp else ""
         else:
             best = None
             for _ in range(tries):                                    # режим удачи: берём лучший из нескольких бросков
@@ -1553,6 +1619,20 @@ async def slot_spin_api(req: Request):
             bal = get_balance(uid)
         result.update({"payout": payout, "bet": bet, "balance": bal, "free": free, "packs": packs_nolock(uid)})
     return result
+
+
+@app.post("/api/slot/history")
+async def slot_history(req: Request):
+    """История слота за последние 30 дней — изменения баланса после каждого вращения (вкладка «История игры»)."""
+    body, user = await body_user(req)
+    key = body.get("slot")
+    if key not in SLOTS:
+        return JSONResponse({"error": "bad_bet"}, status_code=400)
+    with db_lock:
+        rows = db.execute(
+            "SELECT ts, delta, reason FROM tx WHERE user_id=? AND ts>=? AND (reason LIKE ? OR reason LIKE ?) ORDER BY ts DESC LIMIT 100",
+            (user["id"], time.time() - 30 * 86400, f"slot {key} %", f"free slot {key} %")).fetchall()
+    return {"items": [{"ts": t, "delta": d, "free": r.startswith("free "), "jackpot": "+jackpot" in r} for t, d, r in rows]}
 
 
 # ---------- Пополнение счёта (Crypto Pay) ----------
