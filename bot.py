@@ -1311,29 +1311,27 @@ SLOTS["superhot"] = {
     "info": "3 барабана × 3 ряда, 27 линий — учитываются все комбинации рядов. ⭐ — скаттер: 3 и более звёзд в любом месте платят множитель общей ставки.",
 }
 
-# 9) «Монетный удар»: 3×3, 5 линий + Hold & Win
-#    5+ монет 💰 на поле -> респины: монеты фиксируются, на каждую новую монету респины обновляются до 3.
-#    У монеты номинал (x ставки) или джекпот MINI/MINOR/MAJOR. Заполнили все 9 клеток — GRAND.
-COIN_SYM = "💰"
-COIN_TRIGGER = 5
-COIN_RESPINS = 3
-COIN_LAND_P = 0.07                 # шанс монеты в пустой клетке на каждом респине
-COIN_VALS = [1, 2, 3, 5, 8, 10, 15, 25]
-COIN_VAL_W = [30, 24, 16, 12, 8, 5, 3, 2]
-COIN_JACKS = [("MINI", 20, 18), ("MINOR", 50, 7), ("MAJOR", 200, 2)]   # (имя, x ставки, вес на 1000 монет)
-COIN_GRAND = 500
+# 9) «Монетный удар» (Coin Strike: Hold and Win): 3×3, 5 линий + бонус-игра с респинами
+#    Бонус-игра: монета-Бонус хотя бы на каждом из 3 барабанов -> монеты фиксируются, 3 респина (каждый новый символ обновляет до 3).
+#    Strike-монета падает только на 2-й барабан: забирает значения всех монет на поле (вкл. джекпоты) и остаётся до конца бонуса.
+#    Strike вместе с монетами и в основной игре — выплата суммы монет. Номиналы x1–x15 ставки, MINI x25, MINOR x50, MAJOR x150, GRAND x1000.
 _coin_rand = random.SystemRandom()
+COIN_RESPINS = 3
+COIN_VALS = [1, 2, 3, 5, 7, 10, 15]
+COIN_VAL_W = [28, 24, 17, 13, 9, 6, 3]
+COIN_JACKS = [("MINI", 25, 22), ("MINOR", 50, 9), ("MAJOR", 150, 3), ("GRAND", 1000, 1)]   # (имя, x ставки, вес на 1000 монет)
+CS_BASE_W = {"🍒": 26, "🍊": 20, "🍉": 15, "🍇": 11, "BAR": 6}
+CS_P_COIN, CS_P_STRIKE = 0.068, 0.012      # основная игра: шанс монеты / Strike в клетке
+CS_B_COIN, CS_B_STRIKE = 0.14, 0.06        # бонус-игра: шанс новой монеты / Strike (2-й барабан) в пустой клетке за респин
+CS_LINES = [[0, 0, 0], [1, 1, 1], [2, 2, 2], [0, 1, 2], [2, 1, 0]]
 
 SLOTS["coinstrike"] = {
-    "name": "Монетный удар", "emoji": "💰", "reels": 3, "rows": 3,
-    "lines": [[0, 0, 0], [1, 1, 1], [2, 2, 2], [0, 1, 2], [2, 1, 0]],
-    "strip": _strip({"🍒": 7, "🍋": 6, "🍊": 5, "🔔": 3, "⭐": 2, "7️⃣": 1, COIN_SYM: 8}, 99),
-    "wild": None,
-    "pay": {"🍒": {3: 7}, "🍋": {3: 11}, "🍊": {3: 17}, "🔔": {3: 36}, "⭐": {3: 85}, "7️⃣": {3: 240}},
+    "name": "Монетный удар", "emoji": "💰", "reels": 3, "rows": 3, "lines": CS_LINES, "strip": [], "wild": None,
+    "pay": {"🍒": {3: 5}, "🍊": {3: 9}, "🍉": {3: 15}, "🍇": {3: 30}, "BAR": {3: 100}},
     "hold": True,
-    "info": (f"3 барабана × 3 ряда, 5 линий. {COIN_TRIGGER}+ монет 💰 на поле — бонус Hold & Win: монеты фиксируются, "
-             f"у вас {COIN_RESPINS} респина (каждая новая монета их обновляет). Номиналы x1–x25, джекпоты MINI x20, "
-             f"MINOR x50, MAJOR x200, а все 9 монет — GRAND x{COIN_GRAND}!"),
+    "info": (f"3 барабана × 3 ряда, 5 линий. Монета-Бонус на каждом барабане запускает Бонус-игру: {COIN_RESPINS} повторных вращения, "
+             f"каждая новая монета обновляет их до {COIN_RESPINS}. Strike-монета (2-й барабан) забирает все монеты на поле. "
+             f"Номиналы x1–x15 ставки, MINI x25, MINOR x50, MAJOR x150, GRAND x1000!"),
 }
 
 
@@ -1347,31 +1345,71 @@ def coin_roll():
     return _coin_rand.choices(COIN_VALS, weights=COIN_VAL_W)[0], ""
 
 
-def coin_spin(cfg: dict):
-    """Один запуск -> (сетка, выигрышные линии, сумма линий, hold или None). hold.total — в «ставках» (x общей ставки)."""
-    grid, wins, total = slot_spin(cfg)
-    cells = [(r, c) for r in range(3) for c in range(3) if grid[r][c] == COIN_SYM]
-    if len(cells) < COIN_TRIGGER:
-        return grid, wins, total, None
-    locked = {}
-    for r, c in cells:
-        locked[(r, c)] = coin_roll()
-    initial = [[r, c, v, j] for (r, c), (v, j) in locked.items()]
+def coin_bonus(coins: dict) -> dict:
+    """Бонус-игра. coins: {(ряд, барабан): (x, джекпот)}. Все числа — в «ставках» (x общей ставки)."""
+    board, strikes, total = dict(coins), {}, 0
+    initial = [[r, c, v, j] for (r, c), (v, j) in board.items()]
     steps, left = [], COIN_RESPINS
-    while left > 0 and len(locked) < 9:
-        new = []
+    while left > 0:
+        empty = [(r, c) for r in range(3) for c in range(3) if (r, c) not in board and (r, c) not in strikes]
+        if not empty:
+            break
+        new, nstr = [], []
+        for r, c in empty:
+            x = _coin_rand.random()
+            if x < CS_B_COIN:
+                v, j = coin_roll()
+                board[(r, c)] = (v, j)
+                new.append([r, c, v, j])
+            elif c == 1 and x < CS_B_COIN + CS_B_STRIKE:
+                nstr.append((r, c))
+        collect = []
+        for cell in nstr:                                    # Strike забирает монеты и остаётся до конца бонуса
+            val = sum(v for v, _ in board.values())
+            got = [[r, c, v, j] for (r, c), (v, j) in board.items()]
+            strikes[cell] = val
+            total += val
+            board.clear()
+            collect.append({"cell": list(cell), "value": val, "coins": got})
+        left = COIN_RESPINS if (new or nstr) else left - 1
+        steps.append({"new": new, "strike": [list(c) for c in nstr], "collect": collect, "left": left})
+    rest = [[r, c, v, j] for (r, c), (v, j) in board.items()]   # монеты, которые не успел забрать Strike, выплачиваются в конце
+    total += sum(v for v, _ in board.values())
+    grand = any(j == "GRAND" for *_, j in initial) or any(j == "GRAND" for st in steps for *_, j in st["new"])
+    return {"mode": "bonus", "initial": initial, "steps": steps, "rest": rest, "total": total, "grand": grand}
+
+
+def coin_spin(cfg: dict):
+    """Один запуск -> (сетка, выигрышные линии, сумма линий, hold или None). hold.total — в «ставках» (x общей ставки).
+    В сетке монета записана как 'c:<x>' или 'c:<JACKPOT>', Strike — 'STRIKE'."""
+    syms, w = list(CS_BASE_W), list(CS_BASE_W.values())
+    grid, coins = [[None] * 3 for _ in range(3)], {}
+    for c in range(3):
         for r in range(3):
-            for c in range(3):
-                if (r, c) not in locked and _coin_rand.random() < COIN_LAND_P:
-                    locked[(r, c)] = coin_roll()
-                    new.append([r, c, *locked[(r, c)]])
-        left = COIN_RESPINS if new else left - 1
-        steps.append({"new": new, "left": left})
-    total_x = sum(v for v, _ in locked.values())
-    grand = len(locked) == 9
-    if grand:
-        total_x += COIN_GRAND
-    return grid, wins, total, {"initial": initial, "steps": steps, "total": total_x, "grand": grand}
+            x = _coin_rand.random()
+            if x < CS_P_COIN:
+                coins[(r, c)] = coin_roll()
+            elif c == 1 and x < CS_P_COIN + CS_P_STRIKE:
+                grid[r][c] = "STRIKE"
+            else:
+                grid[r][c] = _coin_rand.choices(syms, weights=w)[0]
+    wins, total = [], 0
+    for li, line in enumerate(CS_LINES):
+        s = [grid[line[c]][c] for c in range(3)]
+        if s[0] and s[0] == s[1] == s[2] and s[0] in cfg["pay"]:
+            p = cfg["pay"][s[0]][3]
+            wins.append({"line": li, "cells": [[line[c], c] for c in range(3)], "sym": s[0], "pay": p})
+            total += p
+    for (r, c), (v, j) in coins.items():
+        grid[r][c] = f"c:{j or v}"
+    if len({c for _, c in coins}) == 3:                      # монета на каждом барабане -> Бонус-игра
+        return grid, wins, total, coin_bonus(coins)
+    strikes = [[r, 1] for r in range(3) if grid[r][1] == "STRIKE"]
+    if strikes and coins:                                    # Coin Strike в основной игре
+        val = sum(v for v, _ in coins.values())
+        return grid, wins, total, {"mode": "strike", "cells": strikes, "total": val,
+                                   "coins": [[r, c, v, j] for (r, c), (v, j) in coins.items()]}
+    return grid, wins, total, None
 # ==== NEW SLOTS END ====
 
 
@@ -1391,9 +1429,8 @@ def slot_public(key: str) -> dict:
         out["symbols"] = syms + [cfg["scatter"]["sym"]]
     if cfg.get("hold"):
         out["hold"] = True
-        out["symbols"] = syms + [COIN_SYM]
-        out["coin"] = COIN_SYM
-        out["jackpots"] = [[n, x] for n, x, _ in COIN_JACKS] + [["GRAND", COIN_GRAND]]
+        out["symbols"] = syms + ["c:2", "c:5", "c:10"]
+        out["jackpots"] = [[n, x] for n, x, _ in COIN_JACKS]
     return out
 
 

@@ -235,6 +235,50 @@
   .t-cs   { background:linear-gradient(150deg,#d4a017,#2a1d02); border-color:#ffd76a99; }
   .grid > .tile:last-child:nth-child(odd) { grid-column:span 2; }
   .sy.dim { opacity:.22; background:#00000055; }
+  /* ---- «Монетный удар»: Hold and Win ---- */
+  .csjp { display:none; grid-template-columns:1fr 1fr; gap:6px 8px; margin:10px auto 0; max-width:340px; }
+  .csjp.on { display:grid; }
+  .cslogo { grid-column:1/-1; text-align:center; font-size:30px; font-weight:900; font-style:italic; letter-spacing:1px; line-height:1;
+            color:#ffd23a; -webkit-text-stroke:1px #7a3b00; text-shadow:0 3px 0 #b8610a, 0 0 18px #ffb300aa; }
+  .cslogo i { color:#46b8ff; -webkit-text-stroke:1px #0a2a8a; text-shadow:0 3px 0 #0a3aa8, 0 0 18px #2aa0ffaa; }
+  .jp { border-radius:10px; border:2px solid #d5dcff; text-align:center; padding:2px 4px 4px; line-height:1.1; box-shadow:0 0 10px #0008, inset 0 0 8px #0006; }
+  .jp small { display:block; font-size:11px; font-weight:900; letter-spacing:1.5px; }
+  .jp b { display:block; font-size:19px; font-weight:900; color:#fff; text-shadow:0 2px 0 #0007; }
+  .jp.GRAND { background:linear-gradient(#e0302a,#7a0a0a); } .jp.GRAND small { color:#ffd23a; }
+  .jp.MAJOR { background:linear-gradient(#22a640,#0a4a18); } .jp.MAJOR small { color:#8dff9f; }
+  .jp.MINOR { background:linear-gradient(#2f62ff,#10247a); } .jp.MINOR small { color:#9fc3ff; }
+  .jp.MINI  { background:linear-gradient(#8f45f2,#3d1380); } .jp.MINI small { color:#dcb8ff; }
+  .machine.cs { background:linear-gradient(180deg,#1f45d4,#0a1670); border:3px solid #b9c6ee; box-shadow:0 0 26px #3a6bffaa, inset 0 0 18px #000a; }
+  .machine.cs .reel { background:linear-gradient(#0c1a78,#1a2a9c 50%,#0c1a78); border-radius:6px; }
+  .machine.cs .reel:nth-child(2) { background:linear-gradient(#070d4a,#101a78 50%,#070d4a); }
+  .machine.csb { border-color:#ffc83a; background:linear-gradient(180deg,#1a1fc0,#0a0f80); box-shadow:0 0 28px #ffc83acc, inset 0 0 18px #000a; }
+  .machine.csb .reel, .machine.csb .reel:nth-child(2) { background:linear-gradient(#0f14a8,#1a22c8 50%,#0f14a8); }
+  .machine.csb .reel:nth-child(2) { background:linear-gradient(#1830d8,#2a48f0 50%,#1830d8); }
+  .sy.bar { flex-direction:column; gap:1px; }
+  .sy.bar span { display:block; background:linear-gradient(#ffe88a,#d89a12); color:#1b1204; font-weight:900; font-size:calc(var(--cs)*.25); line-height:1;
+                 padding:2px 7px; border-radius:3px; border:1px solid #fff3b0; box-shadow:0 2px 3px #000a; }
+  .sy.bar span:first-child { transform:translateX(-7%) rotate(-4deg); } .sy.bar span:last-child { transform:translateX(7%) rotate(-2deg); }
+  .sy.bolt::before { content:"⚡"; font-size:calc(var(--cs)*.5); opacity:.13; filter:grayscale(1) brightness(2); }
+  .sy.bolt.rsp::before { opacity:.5; filter:none; animation:bflick .16s linear infinite alternate; }
+  @keyframes bflick { from { transform:scale(.8) rotate(-8deg); opacity:.15; } to { transform:scale(1.15) rotate(8deg); opacity:.65; } }
+  .cnd { width:92%; aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; position:relative;
+         background:radial-gradient(circle at 35% 28%,#fff3a6,#f6c42c 45%,#b87400); border:calc(var(--cs)*.045) solid #e9a416;
+         box-shadow:inset 0 0 0 2px #fff0a066, 0 3px 7px #000b; }
+  .cnd::before { content:"⚡"; position:absolute; font-size:calc(var(--cs)*.58); opacity:.22; filter:sepia(1) saturate(3) hue-rotate(-10deg); }
+  .cnd b { position:relative; font-weight:900; color:#ffd83a; font-size:calc(var(--cs)*.3); line-height:1; letter-spacing:-.5px;
+           text-shadow:-1px -1px 0 #7a2400,1px -1px 0 #7a2400,-1px 1px 0 #7a2400,1px 1px 0 #7a2400,0 2px 2px #0008; }
+  .cnd.j-GRAND { border-color:#d62020; box-shadow:inset 0 0 0 calc(var(--cs)*.05) #9a0f0f, 0 0 10px #ff3030aa; } .cnd.j-GRAND b { color:#ff4a3a; }
+  .cnd.j-MAJOR { border-color:#1fb03c; box-shadow:inset 0 0 0 calc(var(--cs)*.05) #0c6a20, 0 0 10px #30ff5aaa; } .cnd.j-MAJOR b { color:#2de04c; }
+  .cnd.j-MINOR { border-color:#2f6cff; box-shadow:inset 0 0 0 calc(var(--cs)*.05) #1038a8, 0 0 10px #4a8aff; } .cnd.j-MINOR b { color:#4fa0ff; }
+  .cnd.j-MINI  { border-color:#9a4cf5; box-shadow:inset 0 0 0 calc(var(--cs)*.05) #5a1ca8, 0 0 10px #b070ff; } .cnd.j-MINI b { color:#c98aff; }
+  .cnd.st { background:radial-gradient(circle at 50% 50%,#9be0ff,#2a7bff 50%,#0a2a9a); border-color:#f0b020; box-shadow:inset 0 0 0 2px #fff3, 0 0 14px #46b8ff, 0 3px 7px #000b; }
+  .cnd.st::before { filter:none; opacity:.5; } .cnd.st b { color:#ff3b1f; text-shadow:-1px -1px 0 #ffd23a,1px -1px 0 #ffd23a,-1px 1px 0 #ffd23a,1px 1px 0 #ffd23a,0 2px 3px #000a; }
+  .sy.new .cnd { animation:cnpop .5s cubic-bezier(.2,1.3,.4,1); }
+  .sy.coll .cnd { animation:cnout .55s ease-in forwards; }
+  .sy.pop .cnd { animation:cnpop .5s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes cnpop { 0% { transform:scale(.1) rotate(-120deg); opacity:0; } 70% { transform:scale(1.18); opacity:1; } 100% { transform:scale(1); } }
+  @keyframes cnout { to { transform:translateY(-30%) scale(.05); opacity:0; } }
+
   .sy.coin .mb { right:2px; bottom:2px; }
 
   /* нижняя навигация */
@@ -429,7 +473,7 @@
     <div class="tile t-spc" data-open="5" data-slot="space"><span class="bd hot">NEW</span><div class="ic">🚀</div><div class="tt">Космо-Рейс</div><div class="ts">4×3 · 8 линий · x300</div></div>
     <div class="tile t-cdy" data-open="5" data-slot="candy"><span class="bd hot">NEW</span><div class="ic">🍭</div><div class="tt">Сладкая жизнь</div><div class="ts">3×3 · 9 линий · x400</div></div>
     <div class="tile t-sh" data-open="5" data-slot="superhot"><span class="bd hot">27 ЛИНИЙ</span><div class="ic">🔥</div><div class="tt">Супер Хот</div><div class="ts">3×3 · 27 линий · ⭐ скаттер</div></div>
-    <div class="tile t-cs" data-open="5" data-slot="coinstrike"><span class="bd hot">HOLD &amp; WIN</span><div class="ic">💰</div><div class="tt">Монетный удар</div><div class="ts">3×3 · респины · GRAND x500</div></div>
+    <div class="tile t-cs" data-open="5" data-slot="coinstrike"><span class="bd hot">HOLD &amp; WIN</span><div class="ic">💰</div><div class="tt">Монетный удар</div><div class="ts">3×3 · бонус-игра · GRAND x1000</div></div>
   </div>
 
   <div class="sec">🎲 Игры</div>
@@ -506,6 +550,9 @@
     <div class="slpick" id="sl_pick"></div>
     <div class="fsbox" id="fs_box" style="display:none"><div class="fsh">🎁 Ваши бесплатные вращения — выберите и крутите</div><div class="fslist" id="fs_list"></div></div>
     <div class="slbonus" id="sl_bonus" style="display:none"></div>
+    <div class="csjp" id="cs_jp"><div class="cslogo">COIN <i>STRIKE</i></div>
+      <div class="jp GRAND"><small>GRAND</small><b id="jp_GRAND">0</b></div><div class="jp MAJOR"><small>MAJOR</small><b id="jp_MAJOR">0</b></div>
+      <div class="jp MINOR"><small>MINOR</small><b id="jp_MINOR">0</b></div><div class="jp MINI"><small>MINI</small><b id="jp_MINI">0</b></div></div>
     <div class="machine" id="machine"></div>
     <div class="slwin" id="sl_win"></div>
     <input id="slbet" type="number" inputmode="numeric" min="1" placeholder="Ставка" value="10">
@@ -1090,7 +1137,8 @@ $("s_pelmen").onclick = () => { side="pelmen"; $("s_pelmen").className="on"; $("
 $("s_tapok").onclick  = () => { side="tapok";  $("s_tapok").className="on";  $("s_pelmen").className=""; };
 document.querySelectorAll(".quick span").forEach(el => el.onclick = () => {
   const q = el.dataset.q, b = window._bal || 0;
-  $(el.parentElement.dataset.for).value = q==="all" ? b : q==="half" ? Math.floor(b/2) : q;
+  const inp = $(el.parentElement.dataset.for); inp.value = q==="all" ? b : q==="half" ? Math.floor(b/2) : q;
+  inp.dispatchEvent(new Event("input"));
 });
 const FUNNY_WIN  = ["Пельмень зашёл идеально! 🥟","Тапок в этот раз на твоей стороне 🩴","Фортуна подмигнула из-под дивана 😎"];
 const FUNNY_LOSE = ["Мимо! Бабушка бы не одобрила 👵","Тапок прилетел не туда 🤡","Пельмень сбежал со сковородки 🏃"];
@@ -1363,9 +1411,22 @@ const slTurbo = {};                                   // режим «Турбо
 try { Object.assign(slTurbo, JSON.parse(localStorage.getItem("slTurbo") || "{}")); } catch (e) {}
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 // символ: эмодзи или картинка ("@pug" -> /static/pug.png); m > 1 — бейдж икса у лепрекона
+let csBet = 10;                                       // ставка для подписей на монетах «Монетного удара»
+const csFmt = v => v.toLocaleString("ru-RU");
+function csFit(b, txt, base) { b.textContent = txt; b.style.fontSize = `calc(var(--cs)*${(base || 1) * (txt.length <= 2 ? .34 : txt.length <= 4 ? .27 : txt.length <= 6 ? .2 : .15)})`; }
+function csCoin(d, k, strike, val) {                  // k: число (x ставки) или имя джекпота; strike: Strike-монета (val — собранная сумма в монетах)
+  const j = /^\d/.test(k) ? "" : k, c = document.createElement("div"), b = document.createElement("b");
+  c.className = "cnd" + (strike ? " st" : j ? " j-" + j : "");
+  if (strike) { if (val == null) { b.textContent = "⚡"; b.style.fontSize = "calc(var(--cs)*.5)"; } else csFit(b, csFmt(val)); }
+  else if (j) { b.textContent = j; b.style.fontSize = "calc(var(--cs)*.2)"; } else csFit(b, csFmt(+k * csBet));
+  c.appendChild(b); d.appendChild(c);
+}
 const mkSym = (s, m) => {
   const d = document.createElement("div"); d.className = "sy"; d.dataset.s = s; d.dataset.m = m || 1;
   if (s[0] === "@") { const im = document.createElement("img"); im.src = "/static/" + s.slice(1) + ".png"; im.alt = ""; d.appendChild(im); }
+  else if (s === "BAR") { d.classList.add("bar"); d.innerHTML = "<span>BAR</span><span>BAR</span>"; }
+  else if (s.startsWith("c:")) csCoin(d, s.slice(2));
+  else if (s === "STRIKE") csCoin(d, "", true);
   else d.textContent = s;
   if (m > 1) { const b = document.createElement("span"); b.className = "mb"; b.textContent = "x" + m; d.appendChild(b); }
   return d;
@@ -1392,6 +1453,12 @@ async function slLoad() {
   slSelect(slKey);
 }
 
+function csJp() {
+  const b = parseInt($("slbet").value, 10) || 0; csBet = Math.max(b, 1);
+  if (SL && SL.coinstrike) SL.coinstrike.jackpots.forEach(([n, x]) => { const e = $("jp_" + n); if (e) e.textContent = csFmt(x * b); });
+}
+$("slbet").addEventListener("input", csJp);
+
 function slSelect(k) {
   if (slBusy || !SL) return;
   if (autoOn) autoStop("Автопрокрут остановлен");
@@ -1399,8 +1466,9 @@ function slSelect(k) {
   document.querySelectorAll(".slchip").forEach(x => x.classList.toggle("on", x.dataset.k === k));
   // размер ячейки подгоняем под ширину экрана
   const inner = Math.min(360, window.innerWidth - 32) - 32 - 26 - (c.reels - 1) * 6;
-  slCS = Math.max(34, Math.min(c.rows === 1 ? 96 : c.reels <= 3 ? 78 : 64, Math.floor(inner / c.reels)));
+  slCS = Math.max(34, Math.min(c.rows === 1 ? 96 : c.reels <= 3 ? (c.hold ? 92 : 78) : 64, Math.floor(inner / c.reels)));
   const m = $("machine"); m.style.setProperty("--cs", slCS + "px"); m.innerHTML = ""; slReels = [];
+  m.className = "machine" + (c.hold ? " cs" : ""); $("cs_jp").classList.toggle("on", !!c.hold); csJp();
   for (let r = 0; r < c.reels; r++) {
     const reel = document.createElement("div"); reel.className = "reel"; reel.style.height = `calc(var(--cs) * ${c.rows})`;
     const rs = document.createElement("div"); rs.className = "rs";
@@ -1431,7 +1499,7 @@ function slSelect(k) {
   pt.appendChild(note);
   if (c.hold) {
     const hn = document.createElement("div"); hn.style.cssText = "margin-top:8px;line-height:1.5";
-    hn.textContent = `🔒 Hold & Win: 5+ монет ${c.coin} на поле → монеты фиксируются, 3 респина (каждая новая монета их обновляет). Номиналы x1–x25 от ставки, джекпоты: ${c.jackpots.map(j => j[0] + " x" + j[1]).join(", ")}. GRAND — когда заполнены все 9 клеток.`;
+    hn.textContent = `⚡ Бонус-игра: золотая монета минимум на каждом из 3 барабанов → 3 повторных вращения (каждый новый символ возвращает их до 3). В бонусе есть только монеты и Strike. Strike падает только на 2-й барабан, забирает значения всех монет на поле (включая джекпоты) и остаётся до конца игры. Номиналы x1–x15 от ставки, джекпоты: ${c.jackpots.map(j => j[0] + " x" + j[1]).join(", ")}. Strike вместе с монетами в основной игре тоже платит их сумму.`;
     pt.appendChild(hn);
   }
   if (c.bonus) {
@@ -1488,6 +1556,12 @@ async function slSpin() {
   if (!free && bet > (window._bal || 0)) { msg.textContent = "Недостаточно монет 🪙"; return; }
   slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none";
   slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
+  csBet = Math.max(bet, 1); csJp();
+  const mch = $("machine");
+  if (mch.classList.contains("csb")) {              // вернуться из бонус-поля к обычным барабанам
+    mch.classList.remove("csb");
+    slReels.forEach(rl => rl.firstChild.replaceChildren(...Array.from({ length: c.rows }, () => mkSym(rnd(c.symbols)))));
+  }
   const { status, data } = await post("/api/slot/spin", { slot: key, bet, pack_id: free ? pk.id : undefined });
   if (status !== 200) {
     msg.textContent = data.error === "banned" ? "Вам закрыт доступ к играм 🚫" : data.error === "no_money" ? "Недостаточно монет 🪙"
@@ -1530,40 +1604,69 @@ async function slSpin() {
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.payout > (free ? 0 : bet) ? "success" : "warning");
     slOk = true; slBusy = false; $("sl_spin").disabled = false; return;
   }
-  if (data.hold) {                                    // ===== Hold & Win =====
-    const H = data.hold, bb = $("sl_bonus"), balStart = data.balance - data.payout;
+  if (data.hold) {                                    // ===== Coin Strike: Strike в основной игре / Бонус-игра =====
+    const H = data.hold, bb = $("sl_bonus"), balStart = data.balance - data.payout, X = v => csFmt(v * bet);
+    const cellAt = (r, ci) => slReels[ci].firstChild.children[r];
+    const setCell = (r, ci, el) => cellAt(r, ci).replaceWith(el);
+    const coinEl = (v, j, fresh) => { const d = mkSym("c:" + (j || v)); if (fresh) d.classList.add("new"); return d; };
+    const blank = () => { const d = document.createElement("div"); d.className = "sy bolt"; d.dataset.s = "·"; d.dataset.m = 1; return d; };
+    const strikeVal = (el, v) => { const b = el.querySelector(".cnd b"); csFit(b, csFmt(v * bet)); el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); };
+    const verdict = () => {
+      setBal(data.balance); win.className = "slwin big";
+      win.textContent = `🏆 ИТОГО +${data.payout.toLocaleString("ru-RU")} 🪙 (x${Math.round(data.payout / bet * 10) / 10})`;
+      msg.textContent = free ? (data.payout ? `🎁 Бесплатный бонус: +${data.payout.toLocaleString("ru-RU")} 🪙 на баланс` : "Бесплатный бонус без выигрыша")
+        : data.payout > bet ? `Чистыми: +${(data.payout - bet).toLocaleString("ru-RU")} 🪙` : `Вернулось ${data.payout} из ${bet} 🪙`;
+      tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.payout > (free ? 0 : bet) ? "success" : "warning");
+      slOk = true; slBusy = false; $("sl_spin").disabled = false;
+    };
     setBal(balStart + data.base_payout); hitWins(data.wins);
     if (data.base_payout > 0) win.textContent = `+${data.base_payout} 🪙`;
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
-    await wait(turbo ? 500 : 1200); clearHits(); win.textContent = "";
-    const cellAt = (r, ci) => slReels[ci].firstChild.children[r];
-    const putCoin = (r, ci, v, j, fresh) => {
-      const d = mkSym(c.coin); d.classList.add("coin"); if (fresh) d.classList.add("hit");
-      const b = document.createElement("span"); b.className = "mb"; b.textContent = j || ("x" + v);
-      if (j) b.style.fontSize = "calc(var(--cs)*.17)";
-      d.appendChild(b); cellAt(r, ci).replaceWith(d);
-    };
-    for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) { const d = mkSym("·"); d.classList.add("dim"); cellAt(r, ci).replaceWith(d); }
-    let sum = 0, cnt = 0;
-    const head = left => { bb.textContent = `🔒 HOLD & WIN · респины: ${left} · монет ${cnt}/9 · собрано ${(sum * bet).toLocaleString("ru-RU")} 🪙`; };
-    bb.style.display = "block";
-    H.initial.forEach(([r, ci, v, j]) => { putCoin(r, ci, v, j, false); sum += v; cnt++; });
-    head(3); await wait(turbo ? 500 : 1200);
-    for (const st of H.steps) {
-      slReels.forEach(rl => [...rl.firstChild.children].forEach(x => x.classList.remove("hit")));
-      st.new.forEach(([r, ci, v, j]) => { putCoin(r, ci, v, j, true); sum += v; cnt++; });
-      if (st.new.length) { tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium"); }
-      head(st.left);
-      await wait(st.new.length ? (turbo ? 450 : 1000) : (turbo ? 150 : 550));
+    await wait(turbo ? 400 : 1000); clearHits();
+    if (H.mode === "strike") {                        // Strike + монеты в основной игре
+      bb.style.display = "block"; bb.textContent = "⚡ COIN STRIKE!";
+      H.coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
+      await wait(turbo ? 300 : 700);
+      H.cells.forEach(([r, ci]) => strikeVal(cellAt(r, ci), H.total));
+      bb.textContent = `⚡ COIN STRIKE: +${X(H.total)} 🪙`;
+      await wait(turbo ? 400 : 1000); verdict(); return;
     }
-    slReels.forEach(rl => [...rl.firstChild.children].forEach(x => x.classList.remove("hit")));
-    setBal(data.balance);
-    bb.textContent = H.grand ? `🏆 GRAND! Заполнены все клетки · +${H.pay.toLocaleString("ru-RU")} 🪙` : `🔒 Hold & Win завершён: +${H.pay.toLocaleString("ru-RU")} 🪙`;
-    win.className = "slwin big"; win.textContent = `🏆 ИТОГО +${data.payout.toLocaleString("ru-RU")} 🪙 (x${Math.round(data.payout / bet * 10) / 10})`;
-    msg.textContent = free ? (data.payout ? `🎁 Бесплатный бонус: +${data.payout.toLocaleString("ru-RU")} 🪙 на баланс` : "Бесплатный бонус без выигрыша")
-      : data.payout > bet ? `Чистыми: +${(data.payout - bet).toLocaleString("ru-RU")} 🪙` : `Вернулось ${data.payout} из ${bet} 🪙`;
-    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.payout > (free ? 0 : bet) ? "success" : "warning");
-    slOk = true; slBusy = false; $("sl_spin").disabled = false; return;
+    // ----- Бонус-игра -----
+    const m = $("machine");
+    bb.style.display = "block"; bb.textContent = "⚡ БОНУС ИГРА!";
+    await wait(turbo ? 500 : 1300);
+    m.classList.add("csb");
+    for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) setCell(r, ci, blank());
+    let sum = 0, left = 3;
+    H.initial.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
+    const head = () => { bb.textContent = `⚡ БОНУС ИГРА · повторные вращения: ${left} · собрано ${X(sum)} 🪙`; };
+    head(); await wait(turbo ? 500 : 1200);
+    const isBlank = el => el.classList.contains("bolt");
+    for (const st of H.steps) {
+      const blanks = []; for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) { const el = cellAt(r, ci); if (isBlank(el)) { el.classList.add("rsp"); blanks.push(el); } }
+      await wait(turbo ? 250 : 700);
+      blanks.forEach(el => el.classList.remove("rsp"));
+      st.new.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
+      st.strike.forEach(([r, ci]) => { const e = mkSym("STRIKE"); e.classList.add("new"); setCell(r, ci, e); });
+      if (st.new.length || st.strike.length) tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium");
+      left = st.left; head();
+      await wait(st.new.length || st.strike.length ? (turbo ? 400 : 900) : (turbo ? 100 : 300));
+      for (const cl of st.collect) {                  // Strike забирает монеты
+        cl.coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
+        await wait(turbo ? 300 : 650);
+        cl.coins.forEach(([r, ci]) => setCell(r, ci, blank()));
+        strikeVal(cellAt(cl.cell[0], cl.cell[1]), cl.value);
+        tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
+        await wait(turbo ? 300 : 800);
+      }
+    }
+    if (H.rest.length) {                              // оставшиеся монеты выплачиваются в конце
+      bb.textContent = "⚡ Собираем оставшиеся монеты…";
+      H.rest.forEach(([r, ci]) => cellAt(r, ci).classList.add("hit"));
+      await wait(turbo ? 400 : 1100); clearHits();
+    }
+    bb.textContent = H.grand ? `🏆 GRAND! Бонус-игра завершена · +${X(H.total)} 🪙` : `⚡ Бонус-игра завершена: +${X(H.total)} 🪙`;
+    verdict(); return;
   }
   setBal(data.balance);
   hitWins(data.wins);
