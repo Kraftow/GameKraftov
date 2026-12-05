@@ -165,6 +165,8 @@
              background:linear-gradient(90deg,#ffe58a,#ffb300 50%,#ffe58a); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .brand small { display:block; font-size:11px; opacity:.65; margin-top:3px; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .topbar .bal { margin:0; align-self:auto; background:linear-gradient(180deg,#2a1858,#150b33); border:1px solid #ffd76a66; box-shadow:0 0 14px #ffd76a22; }
+  .sfxbtn { margin:0; width:auto; max-width:none; padding:6px 9px; font-size:15px; border-radius:14px; border:1px solid #ffd76a66; background:#150b33; line-height:1; }
+  .sfxbtn.off { opacity:.5; }
   .lobby { width:100%; max-width:360px; }
   .hero { position:relative; height:220px; border-radius:22px; overflow:hidden; border:2px solid #ffd76a; cursor:pointer;
           box-shadow:0 0 30px #ffd76a55, 0 12px 30px #000a; }
@@ -458,7 +460,10 @@
 <body>
 <div class="topbar" id="topbar">
   <div class="brand"><b>КАЗИНО</b><small id="hello_name">для своих</small></div>
-  <div id="balbox" class="bal"><span>🪙 <span id="bal">0</span></span><button id="dep_open" class="depbtn">＋ Касса</button></div>
+  <div style="display:flex;align-items:center;gap:6px">
+    <button id="sfx_btn" class="sfxbtn" type="button" title="Звук">🔊</button>
+    <div id="balbox" class="bal"><span>🪙 <span id="bal">0</span></span><button id="dep_open" class="depbtn">＋ Касса</button></div>
+  </div>
 </div>
 
 <div id="p1" class="page on">
@@ -985,6 +990,64 @@ const tg = Telegram.WebApp; tg.ready(); tg.expand();
 (() => { let last = 0; document.addEventListener("touchend", e => { const t = Date.now(); if (t - last < 350 && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); last = t; }, { passive: false });
   ["gesturestart", "gesturechange", "gestureend"].forEach(g => document.addEventListener(g, e => e.preventDefault())); })();
 try { tg.setHeaderColor("#0b0b1e"); tg.setBackgroundColor("#0b0b1e"); } catch (e) {}
+
+// ---------- звуковые эффекты (Web Audio API, без внешних файлов) ----------
+const SFX = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, muted = false;
+  try { muted = localStorage.getItem("sfx_mute") === "1"; } catch (e) {}
+  function ready() {
+    if (muted || !AC) return null;
+    if (!ctx) try { ctx = new AC(); } catch (e) { return null; }
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return ctx;
+  }
+  function tone(f, dur, type = "sine", vol = 0.14, delay = 0, f2 = null) {
+    const c = ready(); if (!c) return;
+    const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, vol = 0.12, delay = 0, lp = 1200) {
+    const c = ready(); if (!c) return;
+    const n = Math.max(1, Math.floor(c.sampleRate * dur)), buf = c.createBuffer(1, n, c.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; fl.type = "lowpass"; fl.frequency.value = lp;
+    const t = c.currentTime + delay;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(t);
+  }
+  const unlock = () => { if (!muted && AC) { if (!ctx) try { ctx = new AC(); } catch (e) {} if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); } };
+  ["touchstart", "pointerdown", "click"].forEach(ev => document.addEventListener(ev, unlock, { passive: true, capture: true }));
+  return {
+    get muted() { return muted; },
+    toggle() {
+      muted = !muted;
+      try { localStorage.setItem("sfx_mute", muted ? "1" : "0"); } catch (e) {}
+      if (!muted) { unlock(); this.click(); }
+      return muted;
+    },
+    click() { tone(620, 0.045, "triangle", 0.08, 0, 320); },
+    card()  { noise(0.055, 0.1, 0, 2600); tone(420, 0.04, "triangle", 0.05, 0, 260); },
+    tick()  { tone(920, 0.03, "square", 0.045, 0, 680); },
+    reel()  { tone(170, 0.09, "triangle", 0.14, 0, 85); },
+    coin()  { tone(1175, 0.08, "sine", 0.14, 0); tone(1568, 0.16, "sine", 0.14, 0.06); },
+    zap()   { tone(900, 0.14, "sawtooth", 0.09, 0, 220); noise(0.1, 0.08, 0, 3600); },
+    boom()  { noise(0.45, 0.25, 0, 500); tone(140, 0.38, "sawtooth", 0.18, 0, 35); },
+    lose()  { tone(330, 0.14, "triangle", 0.11, 0, 260); tone(240, 0.22, "triangle", 0.11, 0.12, 160); },
+    win()   { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, "triangle", 0.13, i * 0.07)); },
+    bigWin(){ [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => { tone(f, 0.28, "triangle", 0.15, i * 0.08); tone(f * 0.5, 0.28, "sine", 0.09, i * 0.08); }); },
+  };
+})();
+{ const sb = document.getElementById("sfx_btn");
+  const sync = () => { sb.textContent = SFX.muted ? "🔇" : "🔊"; sb.classList.toggle("off", SFX.muted); };
+  sync(); sb.onclick = () => { SFX.toggle(); sync(); }; }
 const btn = document.getElementById("btn"), timerEl = document.getElementById("timer"),
       resEl = document.getElementById("result"), canvas = document.getElementById("wheel");
 let prizes = [], rotation = 0, left = 0, tick = null, spinning = false, PACKS = [];
@@ -1082,6 +1145,7 @@ async function init() {
 
 btn.onclick = async () => {
   if (spinning) return;
+  SFX.click();
   spinning = true; renderWheelState(); resEl.textContent = ""; resEl.className = "";
   const { status, data } = await api("/api/spin");
   if (status === 429) { spinning = false; left = data.left; startTimer(); return; }
@@ -1091,9 +1155,11 @@ btn.onclick = async () => {
   const seg = 360/prizes.length, jitter = (Math.random()-.5)*seg*.7;
   rotation += 360*6 + (360 - (rotation % 360)) - (data.index*seg + seg/2) + jitter;
   canvas.style.transform = `rotate(${rotation}deg)`;
+  [0.15, 0.3, 0.45, 0.65, 0.85, 1.1, 1.4, 1.75, 2.15, 2.6, 3.1, 3.7, 4.3].forEach(s => setTimeout(() => { if (spinning) SFX.tick(); }, s * 1000));
   setTimeout(() => {
     spinning = false;
     resEl.textContent = (data.kind === "nothing" ? "" : "🎉 ") + data.text; resEl.className = data.kind === "nothing" ? "" : "win";
+    data.kind === "nothing" ? SFX.lose() : SFX.win();
     setPacks(data.packs);
     if (!hist.style.display.includes("none")) loadHistory();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.kind === "nothing" ? "warning" : "success");
@@ -1147,8 +1213,8 @@ function showPage(n) {
   window.scrollTo(0, 0);
   try { n === 1 ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
 }
-[1,3,4,5].forEach(i => $("n"+i).onclick = () => showPage(i));
-$("ncash").onclick = () => $("dep_open").click();
+[1,3,4,5].forEach(i => $("n"+i).onclick = () => { SFX.click(); showPage(i); });
+$("ncash").onclick = () => { SFX.click(); $("dep_open").click(); };
 try { tg.BackButton.onClick(() => showPage(1)); } catch (e) {}
 async function post(path, extra) {
   const r = await fetch(path, { method:"POST", headers:{"Content-Type":"application/json"},
@@ -1175,7 +1241,7 @@ $("flip").onclick = async () => {
   const bet = parseInt($("bet").value, 10);
   if (!bet || bet < 1) { $("coinmsg").textContent = "Введи ставку"; return; }
   if (bet > (window._bal||0)) { $("coinmsg").textContent = "Недостаточно монет 🪙"; return; }
-  flipping = true; $("flip").disabled = true; $("coinmsg").textContent = "";
+  flipping = true; $("flip").disabled = true; $("coinmsg").textContent = ""; SFX.coin();
   const { status, data } = await post("/api/coin", { bet, side });
   if (status !== 200) {
     $("coinmsg").textContent = data.error === "banned" ? "Вам закрыт доступ к играм 🚫" : data.error === "no_money" ? "Недостаточно монет 🪙" : "Ошибка, попробуйте позже";
@@ -1187,6 +1253,7 @@ $("flip").onclick = async () => {
   setTimeout(() => {
     setBal(data.balance);
     $("coinmsg").textContent = data.won ? `+${bet} 🪙 ${pick(FUNNY_WIN)}` : `−${bet} 🪙 ${pick(FUNNY_LOSE)}`;
+    data.won ? SFX.win() : SFX.lose();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.won ? "success" : "error");
     flipping = false; $("flip").disabled = false;
   }, 2500);
@@ -1195,6 +1262,7 @@ $("flip").onclick = async () => {
 // ---------- открытие игры из меню ----------
 const GAME_TITLES = { 1:"🥟 Пельмень / Тапок", 2:"🃏 Блэкджек", 3:"❌⭕ Крестики-нолики", 4:"🥤 Наперстки", 5:"🎰 Слоты", 6:"♠️ Видео-покер", 7:"💣 Минное поле", 8:"🌀 Твист" };
 function openGame(n, slotKey) {
+  SFX.click();
   showPage(2);
   [1,2,3,4,5,6,7,8].forEach(i => $("gc"+i).style.display = i===n ? "block" : "none");
   $("gtitle").textContent = GAME_TITLES[n];
@@ -1229,8 +1297,9 @@ function renderBJ(st) {
     $("bjmsg").textContent = {
       blackjack: `🃏 Блэкджек! +${net} 🪙`, win: `🎉 Победа! +${net} 🪙`,
       push: "🤝 Ничья, ставка возвращена", lose: `💀 Проигрыш −${st.bet} 🪙` }[st.outcome];
+    st.outcome === "blackjack" ? SFX.bigWin() : st.outcome === "win" ? SFX.win() : st.outcome === "lose" ? SFX.lose() : SFX.coin();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(st.outcome==="lose" ? "error" : st.outcome==="push" ? "warning" : "success");
-  } else $("bjmsg").textContent = "";
+  } else { SFX.card(); $("bjmsg").textContent = ""; }
 }
 let bjBusy = false;
 async function bjCall(path, extra) {
@@ -1371,6 +1440,7 @@ function renderTTT(st) {
   if (st.outcome) {
     const net = st.payout - st.bet;
     $("tttmsg").textContent = { win: `🎉 Победа! +${net} 🪙`, push: "🤝 Ничья, ставка возвращена", lose: `💀 Проигрыш −${st.bet} 🪙` }[st.outcome];
+    st.outcome === "win" ? SFX.win() : st.outcome === "lose" ? SFX.lose() : SFX.coin();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(st.outcome==="lose" ? "error" : st.outcome==="push" ? "warning" : "success");
   } else $("tttmsg").textContent = "";
 }
@@ -1398,6 +1468,7 @@ $("ttt_start").onclick = async () => {
 };
 async function tttMove(i) {
   if (!tttActive || tttBusy) return;
+  SFX.click();
   tttBusy = true;
   const { status, data } = await post("/api/ttt/move", { cell: i });
   tttBusy = false;
@@ -1421,11 +1492,13 @@ slots.forEach((s, i) => s.onclick = async () => {
     shellBusy = false; return;
   }
   $("shells").classList.add("shake");
+  [0, 180, 360, 540, 720].forEach(ms => setTimeout(() => SFX.tick(), ms));
   setTimeout(() => {
     $("shells").classList.remove("shake");
     slots[data.ball].classList.add("showball"); slots.forEach(x => x.classList.add("up"));
     setBal(data.balance);
     $("shmsg").textContent = data.won ? `🎉 Угадали! +${data.payout - bet} 🪙` : `💀 Мимо! −${bet} 🪙`;
+    data.won ? SFX.win() : SFX.lose();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.won ? "success" : "error");
     shellBusy = false;
   }, 1100);
@@ -1572,6 +1645,7 @@ function slAnimate(c, grid, turbo, mults) {
     setTimeout(() => {
       rs.style.transition = "none"; rs.replaceChildren(...fin.map(([s, m]) => mkSym(s, m))); rs.style.transform = "translateY(0)";
       reel.classList.remove("blur");
+      SFX.reel();
       if (slow) {
         reel.classList.remove("tease"); machine.classList.remove("teasing");
         slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
@@ -1585,6 +1659,7 @@ function slAnimate(c, grid, turbo, mults) {
 function slBonusIntro() {
   return new Promise(res => {
     const ov = $("bn_ov"); ov.classList.add("on");
+    SFX.bigWin();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
     let done = false;
     const close = () => { if (done) return; done = true; ov.classList.remove("on"); ov.onclick = null; setTimeout(res, 250); };
@@ -1600,7 +1675,7 @@ async function slSpin() {
   if (free && bet < c.min_bet) { msg.textContent = `В этом слоте ставка от ${c.min_bet} 🪙, а у фриспина ${bet} 🪙 — выберите другой слот`; return; }
   if (!free && (!bet || bet < c.min_bet)) { msg.textContent = `Минимальная ставка в этом слоте: ${c.min_bet} 🪙`; return; }
   if (!free && bet > (window._bal || 0)) { msg.textContent = "Недостаточно монет 🪙"; return; }
-  slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none";
+  slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none"; SFX.click();
   slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
   csBet = Math.max(bet, 1); csJp();
   const mch = $("machine");
@@ -1636,7 +1711,7 @@ async function slSpin() {
       await slAnimate(c, sp.grid, turbo, sp.mults);
       hitWins(sp.wins); acc += sp.win;
       const bm = sp.wins.reduce((m, w) => Math.max(m, w.mult || 1), 1);
-      if (sp.win) { win.textContent = `+${sp.win} 🪙` + (bm > 1 ? ` · икс x${bm}` : ""); if (bm > 1) win.classList.add("big"); }
+      if (sp.win) { win.textContent = `+${sp.win} 🪙` + (bm > 1 ? ` · икс x${bm}` : ""); if (bm > 1) win.classList.add("big"); bm > 1 ? SFX.win() : SFX.coin(); }
       bb.textContent = `🎁 БОНУСНЫЙ РАУНД ${i + 1}/${N} · выиграно ${acc.toLocaleString("ru-RU")} 🪙`;
       setBal(balStart + data.base_payout + acc);
       tg.HapticFeedback && sp.win && tg.HapticFeedback.impactOccurred(bm > 1 ? "heavy" : "light");
@@ -1645,6 +1720,7 @@ async function slSpin() {
     setBal(data.balance);
     bb.textContent = `🎁 Бонус завершён: +${data.bonus.total.toLocaleString("ru-RU")} 🪙`;
     win.className = "slwin big"; win.textContent = `🏆 ИТОГО +${data.payout.toLocaleString("ru-RU")} 🪙 (x${Math.round(data.payout / bet * 10) / 10})`;
+    if (data.payout > 0) SFX.bigWin();
     msg.textContent = free ? (data.payout ? `🎁 Бесплатный бонус: +${data.payout.toLocaleString("ru-RU")} 🪙 на баланс` : "Бесплатный бонус без выигрыша")
       : data.payout > bet ? `Чистыми: +${(data.payout - bet).toLocaleString("ru-RU")} 🪙` : `Вернулось ${data.payout} из ${bet} 🪙`;
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.payout > (free ? 0 : bet) ? "success" : "warning");
@@ -1720,6 +1796,7 @@ async function slSpin() {
     const collectAll = async cls => {                 // молнии от Strike к монетам, монеты влетают в Strike, суммы растут
       const coinEls = cls[0].coins.map(([r, ci]) => cellAt(r, ci)), tgts = cls.map(cl => cellAt(cl.cell[0], cl.cell[1]));
       coinEls.forEach(ce => { ce.classList.add("charge"); tgts.forEach(t => zap(ce, t)); });
+      SFX.zap();
       tgts.forEach(t => t.classList.add("zapped")); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
       await wait(450);
       coinEls.forEach(ce => flyCoin(ce, tgts[0]));
@@ -1748,7 +1825,7 @@ async function slSpin() {
         setTimeout(() => w.classList.remove("mv"), dur * 800);
         setTimeout(() => {
           w.replaceWith(fin);
-          if (nw) { fin.classList.add("land"); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); }
+          if (nw) { fin.classList.add("land"); SFX.coin(); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); }
           done();
         }, dur * 1000 + 40);
       })));
@@ -1770,6 +1847,7 @@ async function slSpin() {
     {                                                 // большой баннер TOTAL WIN со счётом
       const d = document.createElement("div"); d.className = "cstw"; d.innerHTML = "<small>TOTAL WIN</small><b>0</b>"; m.appendChild(d);
       const b0 = d.querySelector("b"), t0 = performance.now(), T = H.total * bet;
+      SFX.bigWin();
       const st = t => { const k = Math.min(1, (t - t0) / 1600); b0.textContent = csFmt(Math.round(T * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(st); };
       requestAnimationFrame(st); tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
       await wait(2800); d.remove();
@@ -1783,9 +1861,11 @@ async function slSpin() {
     const x = Math.round(data.payout / bet * 10) / 10, big = data.payout >= bet * 20;
     win.textContent = `${big ? "🔥 БОЛЬШОЙ ВЫИГРЫШ! " : "🎉 "}+${data.payout} 🪙 (x${x})`;
     if (big) win.classList.add("big");
+    big ? SFX.bigWin() : SFX.win();
     msg.textContent = free ? `🎁 Бесплатное вращение: +${data.payout} 🪙 на баланс`
       : data.payout > bet ? `Чистыми: +${data.payout - bet} 🪙` : `Вернулось ${data.payout} из ${bet} 🪙`;
   } else {
+    SFX.lose();
     win.textContent = free ? "Без выигрыша" : `−${bet} 🪙`; msg.textContent = pick(["Не повезло, крутим ещё? 😏", "Почти! 🎲", "Барабаны сегодня капризничают 🥱"]);
   }
   tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.payout > (free ? 0 : bet) ? "success" : data.payout ? "warning" : "error");
@@ -1831,6 +1911,7 @@ async function depCheck(manual) {
     depStop(); setBal(data.balance);
     $("dep_pay").style.display = "none"; $("dep_check").style.display = "none";
     $("dep_msg2").textContent = "✅ Оплата получена! Монеты уже на балансе 🎉";
+    SFX.win();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
   } else if (data.status === "expired" || data.status === "failed") {
     depStop(); $("dep_pay").style.display = "none";
@@ -1876,6 +1957,7 @@ function showNextPopup() {
   }
   const m = $("pu_modal"); m.classList.remove("pop"); void m.offsetWidth; m.classList.add("pop");
   $("pu_ov").classList.add("on");
+  SFX.coin();
   tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
   if (it.id) post("/api/popups/seen", { ids: [it.id] });
 }
@@ -2165,6 +2247,7 @@ $("promo_ok").onclick = async () => {
   if (data.coins) lines.push(`+${data.coins.toLocaleString("ru-RU")} 🪙 на баланс`);
   if (data.spins) lines.push(`+${data.spins} фриспинов по ${data.bet} 🪙 — крутите в слотах`);
   m.textContent = lines.join("\n"); $("promo_in").value = "";
+  SFX.win();
   tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
 };
 
@@ -2281,6 +2364,7 @@ $("daily_claim").onclick = async () => {
   if (status === 200) {
     setBal(data.balance); data.state._t = Date.now(); DAILY = data.state; renderDaily();
     $("daily_msg").textContent = `🎉 День ${data.day}: +${data.reward} 🪙`;
+    SFX.win();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
   } else if (status === 403 && data.error === "not_registered") {
     $("daily_ov").classList.remove("on"); showPage(5);
@@ -2401,7 +2485,7 @@ function vpCards(hand, interactive) {
     const w = document.createElement("div"); w.className = "vcw" + (interactive && vpHold[i] ? " held" : "");
     const el = cardEl(c); el.classList.add("vc"); w.appendChild(el);
     const h = document.createElement("div"); h.className = "hold"; h.textContent = "ДЕРЖАТЬ"; w.appendChild(h);
-    if (interactive) w.onclick = () => { vpHold[i] = !vpHold[i]; w.classList.toggle("held", vpHold[i]); tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); };
+    if (interactive) w.onclick = () => { vpHold[i] = !vpHold[i]; w.classList.toggle("held", vpHold[i]); SFX.click(); tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); };
     return w;
   }));
 }
@@ -2410,10 +2494,11 @@ function vpRender(st) {
   vpActive = !!st.active;
   $("vp_bet_box").style.display = st.active ? "none" : "block"; $("vp_act_box").style.display = st.active ? "block" : "none";
   if (st.hand) vpCards(st.hand, st.active);
-  if (st.active) { $("vp_name").textContent = st.name ? "✨ " + st.name : ""; vpPay(st.name); $("vpmsg").textContent = ""; }
+  if (st.active) { SFX.card(); $("vp_name").textContent = st.name ? "✨ " + st.name : ""; vpPay(st.name); $("vpmsg").textContent = ""; }
   else if (st.final) {
     $("vp_name").textContent = st.name || "Нет комбинации"; vpPay(st.name);
     $("vpmsg").textContent = st.payout ? `🎉 ${st.name}! +${st.payout - st.bet} 🪙` : `💀 Не повезло −${st.bet} 🪙`;
+    st.payout ? (st.payout >= st.bet * 25 ? SFX.bigWin() : SFX.win()) : SFX.lose();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(st.payout ? "success" : "error");
   } else { $("vp_name").textContent = ""; vpPay(null); }
 }
@@ -2464,6 +2549,7 @@ function mnRender(st) {
   $("mn_cash").disabled = !st.opened.length; $("mn_cash").textContent = st.opened.length ? `💰 Забрать ${nf(st.now)} 🪙` : "💰 Откройте клетку";
   if (!st.active) {
     const msg = { bust: `💥 Мина! −${st.bet} 🪙`, cash: `🎉 Забрали ${nf(st.payout)} 🪙 (+${nf(st.payout - st.bet)})`, max: `🏆 Максимальный выигрыш! +${nf(st.payout - st.bet)} 🪙` }[st.outcome];
+    st.outcome === "bust" ? SFX.boom() : st.outcome === "max" ? SFX.bigWin() : SFX.win();
     $("mnmsg").textContent = msg; tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(st.outcome === "bust" ? "error" : "success");
   } else $("mnmsg").textContent = "";
 }
@@ -2485,7 +2571,7 @@ async function mnOpen(i) {
   if (mnBusy || !mnState || !mnState.active || mnState.opened.includes(i)) return;
   mnBusy = true; const { status, data } = await post("/api/mines/open", { cell: i }); mnBusy = false;
   status === 200 ? mnRender(data) : mnErr(status, data);
-  if (status === 200 && data.active) tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light");
+  if (status === 200 && data.active) { SFX.coin(); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); }
 }
 $("mn_cash").onclick = async () => {
   if (mnBusy || !mnState || !mnState.active || !mnState.opened.length) return;
@@ -2516,6 +2602,7 @@ function twRender(st) {
   $("tw_cashbtn").textContent = st.active ? `💵 Забрать ${nf(st.cash || 0)} 🪙 и сбросить кольца` : "";
   if (st.last) {
     $("tw_reel").textContent = TW_ICON[st.last.out] || "🌀"; $("tw_log").textContent = st.last.log.join("\n");
+    st.last.out === "void" ? SFX.boom() : st.last.win ? SFX.win() : st.last.out === "anchor" || st.last.out === "stone" ? SFX.lose() : SFX.coin();
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(st.last.out === "void" ? "error" : st.last.win ? "success" : "warning");
   }
 }
@@ -2547,6 +2634,7 @@ $("tw_cashbtn").onclick = async () => {
   if (!twState.cash && (twState.g || twState.o || twState.p) && !confirm("Кольца будут сброшены. Закрыть игру?")) return;
   twBusy = true; const { status, data } = await post("/api/twist/cash"); twBusy = false;
   if (status === 200) { twRender(data); $("tw_reel").textContent = "💵"; $("tw_log").textContent = "";
+    if (data.payout) SFX.win();
     $("twmsg").textContent = data.payout ? `🎉 Забрали ${nf(data.payout)} 🪙` : "Игра закрыта"; } else twErr(status, data);
 };
 mnBuild(); vpPay(null);
