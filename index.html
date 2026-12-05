@@ -273,6 +273,9 @@
   .cnd.j-MINI  { border-color:#9a4cf5; box-shadow:inset 0 0 0 calc(var(--cs)*.05) #5a1ca8, 0 0 10px #b070ff; } .cnd.j-MINI b { color:#c98aff; }
   .cnd.st { background:radial-gradient(circle at 50% 50%,#9be0ff,#2a7bff 50%,#0a2a9a); border-color:#f0b020; box-shadow:inset 0 0 0 2px #fff3, 0 0 14px #46b8ff, 0 3px 7px #000b; }
   .cnd.st::before { filter:none; opacity:.5; } .cnd.st b { color:#ff3b1f; text-shadow:-1px -1px 0 #ffd23a,1px -1px 0 #ffd23a,-1px 1px 0 #ffd23a,1px 1px 0 #ffd23a,0 2px 3px #000a; }
+  .machine.teasing .reel:not(.tease) { filter:brightness(.72); }
+  .reel.tease { position:relative; z-index:2; animation:teasep .4s ease-in-out infinite alternate; }
+  @keyframes teasep { from { box-shadow:0 0 0 2px #ffd23a, 0 0 12px 2px #ff9d00; } to { box-shadow:0 0 0 4px #fff3a6, 0 0 30px 10px #ffd23a; } }
   .sy.new .cnd { animation:cnpop .5s cubic-bezier(.2,1.3,.4,1); }
   .sy.coll .cnd { animation:cnout .55s ease-in forwards; }
   .sy.pop .cnd { animation:cnpop .5s cubic-bezier(.2,1.3,.4,1); }
@@ -1472,7 +1475,7 @@ function slSelect(k) {
   for (let r = 0; r < c.reels; r++) {
     const reel = document.createElement("div"); reel.className = "reel"; reel.style.height = `calc(var(--cs) * ${c.rows})`;
     const rs = document.createElement("div"); rs.className = "rs";
-    for (let i = 0; i < c.rows; i++) rs.appendChild(mkSym(rnd(c.symbols)));
+    for (let i = 0; i < c.rows; i++) rs.appendChild(mkSym(rnd(csSyms(c, r))));
     reel.appendChild(rs); m.appendChild(reel); slReels.push(reel);
   }
   $("sl_win").textContent = ""; $("sl_win").className = "slwin"; $("slmsg").textContent = "";
@@ -1499,7 +1502,7 @@ function slSelect(k) {
   pt.appendChild(note);
   if (c.hold) {
     const hn = document.createElement("div"); hn.style.cssText = "margin-top:8px;line-height:1.5";
-    hn.textContent = `⚡ Бонус-игра: золотая монета минимум на каждом из 3 барабанов → 3 повторных вращения (каждый новый символ возвращает их до 3). В бонусе есть только монеты и Strike. Strike падает только на 2-й барабан, забирает значения всех монет на поле (включая джекпоты) и остаётся до конца игры. Номиналы x1–x15 от ставки, джекпоты: ${c.jackpots.map(j => j[0] + " x" + j[1]).join(", ")}. Strike вместе с монетами в основной игре тоже платит их сумму.`;
+    hn.textContent = `⚡ Бонус-игра: золотая монета на 1-м и 3-м барабанах + Strike на 2-м. Strike стоит в центре, по бокам крутятся монеты: 3 респина, каждая выпавшая монета возвращает их до 3, а Strike сразу забирает её (на поле монеты не остаются). Выплата — всё, что собрал Strike. Номиналы x1–x15 от ставки, джекпоты: ${c.jackpots.map(j => j[0] + " x" + j[1]).join(", ")}. Strike вместе с монетами в основной игре тоже платит их сумму.`;
     pt.appendChild(hn);
   }
   if (c.bonus) {
@@ -1516,21 +1519,40 @@ $("sl_turbo").onclick = () => {
   try { localStorage.setItem("slTurbo", JSON.stringify(slTurbo)); } catch (e) {}
 };
 
+const csSyms = (c, ci) => (c.hold && ci === 1) ? c.symbols.filter(x => !x.startsWith("c:")).concat("STRIKE") : c.symbols;   // на 2-м барабане только Strike
 function slAnimate(c, grid, turbo, mults) {
+  const down = !!c.hold;                                          // «Монетный удар»: прокрут сверху вниз, барабаны встают по очереди
+  const tease = down && grid.some(r => r[0].startsWith("c:")) && grid.some(r => r[1] === "STRIKE");   // монета + Strike -> интрига на 3-м барабане
+  const machine = $("machine"), durOf = ci => down ? (turbo ? 0.22 + ci * 0.1 : 0.45 + ci * 0.28) : (turbo ? 0.3 + ci * 0.07 : 1.0 + ci * 0.3);
+  if (tease) {
+    setTimeout(() => {                                            // первые два барабана встали: подсвечиваем монету, Strike и 3-й барабан
+      slReels[0].firstChild.querySelectorAll(".cnd:not(.st)").forEach(e => e.parentElement.classList.add("hit"));
+      slReels[1].firstChild.querySelectorAll(".st").forEach(e => e.parentElement.classList.add("hit"));
+      slReels[2].classList.add("tease"); machine.classList.add("teasing");
+      tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium");
+    }, durOf(1) * 1000 + 80);
+  }
   return Promise.all(slReels.map((reel, ci) => new Promise(done => {
     const mOf = ri => (mults ? mults[ri][ci] : 1);
     const rs = reel.firstChild, cur = [...rs.children].map(x => [x.dataset.s, +x.dataset.m || 1]);
-    const n = turbo ? 5 : 14 + ci * 6;                              // сколько символов «пролетит» мимо
-    const col = [...cur, ...Array.from({ length: n }, () => [rnd(c.symbols), 1]), ...grid.map((r, ri) => [r[ci], mOf(ri)])];
-    rs.style.transition = "none"; rs.style.transform = "translateY(0)";
+    const slow = tease && ci === 2;
+    const n = down ? (slow ? (turbo ? 12 : 26) : turbo ? 4 : 7 + ci * 3) : (turbo ? 5 : 14 + ci * 6);   // сколько символов «пролетит» мимо
+    const fin = grid.map((r, ri) => [r[ci], mOf(ri)]), mid = Array.from({ length: n }, () => [rnd(csSyms(c, ci)), 1]);
+    const col = down ? [...fin, ...mid, ...cur] : [...cur, ...mid, ...fin];
+    const dur = slow ? (turbo ? 1.1 : 2.4) : durOf(ci), full = (c.rows + n) * slCS;
+    rs.style.transition = "none"; rs.style.transform = down ? `translateY(${-full}px)` : "translateY(0)";
     rs.replaceChildren(...col.map(([s, m]) => mkSym(s, m))); reel.classList.add("blur");
     void rs.offsetHeight;
-    const dur = turbo ? 0.3 + ci * 0.07 : 1.0 + ci * 0.3;
-    rs.style.transition = `transform ${dur}s cubic-bezier(.22,.8,.25,1)`;
-    rs.style.transform = `translateY(${-(c.rows + n) * slCS}px)`;
+    rs.style.transition = `transform ${dur}s ${down ? "cubic-bezier(.3,.75,.35,1.06)" : "cubic-bezier(.22,.8,.25,1)"}`;
+    rs.style.transform = down ? "translateY(0)" : `translateY(${-full}px)`;
     setTimeout(() => {
-      rs.style.transition = "none"; rs.replaceChildren(...grid.map((r, ri) => mkSym(r[ci], mOf(ri)))); rs.style.transform = "translateY(0)";
-      reel.classList.remove("blur"); done();
+      rs.style.transition = "none"; rs.replaceChildren(...fin.map(([s, m]) => mkSym(s, m))); rs.style.transform = "translateY(0)";
+      reel.classList.remove("blur");
+      if (slow) {
+        reel.classList.remove("tease"); machine.classList.remove("teasing");
+        slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
+      }
+      done();
     }, dur * 1000 + 40);
   })));
 }
@@ -1560,7 +1582,7 @@ async function slSpin() {
   const mch = $("machine");
   if (mch.classList.contains("csb")) {              // вернуться из бонус-поля к обычным барабанам
     mch.classList.remove("csb");
-    slReels.forEach(rl => rl.firstChild.replaceChildren(...Array.from({ length: c.rows }, () => mkSym(rnd(c.symbols)))));
+    slReels.forEach((rl, ci) => rl.firstChild.replaceChildren(...Array.from({ length: c.rows }, () => mkSym(rnd(csSyms(c, ci))))));
   }
   const { status, data } = await post("/api/slot/spin", { slot: key, bet, pack_id: free ? pk.id : undefined });
   if (status !== 200) {
@@ -1637,13 +1659,23 @@ async function slSpin() {
     await wait(turbo ? 500 : 1300);
     m.classList.add("csb");
     for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) setCell(r, ci, blank());
-    let sum = 0, left = 3;
+    let sum = 0, left = 3, tot = 0; const acc = {};   // acc — сколько собрал каждый Strike, tot — всего
     H.initial.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
-    const head = () => { bb.textContent = `⚡ БОНУС ИГРА · повторные вращения: ${left} · собрано ${X(sum)} 🪙`; };
+    H.strikes.forEach(([r, ci]) => { const e = mkSym("STRIKE"); e.classList.add("new"); setCell(r, ci, e); });
+    const head = () => { bb.textContent = `⚡ БОНУС ИГРА · повторные вращения: ${left} · собрано ${X(tot)} 🪙`; };
     head(); await wait(turbo ? 500 : 1200);
     const isBlank = el => el.classList.contains("bolt");
+    const collectAll = async cls => {                 // монеты улетают во все Strike, у каждого растёт счёт
+      cls[0].coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
+      await wait(turbo ? 300 : 650);
+      cls[0].coins.forEach(([r, ci]) => setCell(r, ci, blank()));
+      cls.forEach(cl => { const k = cl.cell.join(","); acc[k] = (acc[k] || 0) + cl.value; tot += cl.value; strikeVal(cellAt(cl.cell[0], cl.cell[1]), acc[k]); });
+      head(); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
+      await wait(turbo ? 300 : 800);
+    };
+    if (H.init_collect) await collectAll([H.init_collect]);
     for (const st of H.steps) {
-      const blanks = []; for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) { const el = cellAt(r, ci); if (isBlank(el)) { el.classList.add("rsp"); blanks.push(el); } }
+      const blanks = []; for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) { const el = cellAt(r, ci); if (isBlank(el) && ci !== 1) { el.classList.add("rsp"); blanks.push(el); } }
       await wait(turbo ? 250 : 700);
       blanks.forEach(el => el.classList.remove("rsp"));
       st.new.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
@@ -1651,14 +1683,7 @@ async function slSpin() {
       if (st.new.length || st.strike.length) tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium");
       left = st.left; head();
       await wait(st.new.length || st.strike.length ? (turbo ? 400 : 900) : (turbo ? 100 : 300));
-      for (const cl of st.collect) {                  // Strike забирает монеты
-        cl.coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
-        await wait(turbo ? 300 : 650);
-        cl.coins.forEach(([r, ci]) => setCell(r, ci, blank()));
-        strikeVal(cellAt(cl.cell[0], cl.cell[1]), cl.value);
-        tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
-        await wait(turbo ? 300 : 800);
-      }
+      if (st.collect.length) await collectAll(st.collect);
     }
     if (H.rest.length) {                              // оставшиеся монеты выплачиваются в конце
       bb.textContent = "⚡ Собираем оставшиеся монеты…";
