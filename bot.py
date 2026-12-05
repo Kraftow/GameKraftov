@@ -467,7 +467,8 @@ async def body_admin(req: Request):
 # ---------- API для мини-приложения ----------
 @app.get("/")
 async def index():
-    return FileResponse(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"))
+    return FileResponse(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"),
+                        headers={"Cache-Control": "no-cache, no-store, must-revalidate"})   # чтобы Telegram не держал старую версию
 
 
 # ---------- фриспины и фрибеты ----------
