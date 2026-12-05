@@ -1618,7 +1618,45 @@ async def slot_spin_api(req: Request):
             db.commit()
             bal = get_balance(uid)
         result.update({"payout": payout, "bet": bet, "balance": bal, "free": free, "packs": packs_nolock(uid)})
+        RISK.pop(uid, None)                                           # новый спин сжигает прошлый риск
+        if cfg.get("ways") and not free and payout > 0:
+            RISK[uid] = {"amt": payout, "n": 0}
+            result["risk"] = {"amt": payout, "n": 0, "max": RISK_MAX_ROUNDS}
     return result
+
+
+# ---- «Риск» (удвоение) для Supreme Hot: угадай цвет карты, 50/50; выигрыш уже на балансе, при проигрыше он списывается ----
+RISK = {}
+RISK_MAX_ROUNDS = 5
+
+
+@app.post("/api/slot/risk")
+async def slot_risk(req: Request):
+    body, user = await body_user(req)
+    uid = user["id"]
+    with db_lock:
+        if is_banned(uid):
+            return BANNED_RESP()
+        st = RISK.get(uid)
+        if not st:
+            return JSONResponse({"error": "no_risk"}, status_code=409)
+        if body.get("collect"):
+            RISK.pop(uid, None)
+            return {"collected": st["amt"], "balance": get_balance(uid)}
+        pick = body.get("pick")
+        if pick not in ("red", "black") or st["n"] >= RISK_MAX_ROUNDS:
+            return JSONResponse({"error": "bad_pick"}, status_code=400)
+        card = secrets.choice(["red", "black"])
+        amt = st["amt"]
+        if card == pick:
+            bal = add_balance(uid, amt, "slot superhot risk win")
+            st["amt"], st["n"] = amt * 2, st["n"] + 1
+            if st["n"] >= RISK_MAX_ROUNDS:
+                RISK.pop(uid, None)
+            return {"won": True, "card": card, "amt": amt * 2, "n": st["n"], "max": RISK_MAX_ROUNDS, "balance": bal}
+        bal = add_balance(uid, -amt, "slot superhot risk lose")
+        RISK.pop(uid, None)
+        return {"won": False, "card": card, "amt": 0, "balance": bal}
 
 
 @app.post("/api/slot/history")

@@ -600,6 +600,10 @@
       <div class="shj"><span>♦️</span><b id="shj_diamond">0</b></div><div class="shj"><span>♣️</span><b id="shj_club">0</b></div></div>
     <div class="machine" id="machine"></div>
     <div class="slwin" id="sl_win"></div>
+    <div id="rk_box" class="card" style="display:none;margin-top:8px;text-align:center">
+      <div id="rk_t" style="font-weight:800"></div>
+      <div class="btnrow three"><button id="rk_red" style="border-color:#ff4a4a">🔴 Красная</button><button id="rk_black" style="border-color:#aaa">⚫ Чёрная</button><button id="rk_take">💰 Забрать</button></div>
+    </div>
     <input id="slbet" type="number" inputmode="numeric" min="1" placeholder="Ставка" value="10">
     <div class="quick" data-for="slbet"><span data-q="10">10</span><span data-q="100">100</span><span data-q="half">½</span><span data-q="all">Все</span></div>
     <div class="btnrow">
@@ -1701,7 +1705,7 @@ async function slSpin() {
   if (free && bet < c.min_bet) { msg.textContent = `В этом слоте ставка от ${c.min_bet} 🪙, а у фриспина ${bet} 🪙 — выберите другой слот`; return; }
   if (!free && (!bet || bet < c.min_bet)) { msg.textContent = `Минимальная ставка в этом слоте: ${c.min_bet} 🪙`; return; }
   if (!free && bet > (window._bal || 0)) { msg.textContent = "Недостаточно монет 🪙"; return; }
-  slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none"; SFX.click();
+  rkShow(null); slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none"; SFX.click();
   slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
   csBet = Math.max(bet, 1); csJp();
   const mch = $("machine");
@@ -1883,6 +1887,7 @@ async function slSpin() {
   }
   setBal(data.balance);
   hitWins(data.wins);
+  rkShow(data.risk);
   if (data.x2) { const d = document.createElement("div"); d.className = "shx2"; d.textContent = "x2"; mch.appendChild(d); setTimeout(() => d.remove(), 2200); }
   if (data.jackpot) {
     const jn = { spade: "♠", heart: "♥", diamond: "♦", club: "♣" }[data.jackpot.suit], je = $("shj_" + data.jackpot.suit);
@@ -1907,6 +1912,22 @@ async function slSpin() {
   tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(data.payout > (free ? 0 : bet) ? "success" : data.payout ? "warning" : "error");
   slOk = true; slBusy = false; $("sl_spin").disabled = false;
 }
+let rkOn = false;
+function rkShow(r) {
+  rkOn = !!r; $("rk_box").style.display = r ? "block" : "none";
+  if (r) $("rk_t").textContent = `🎲 Риск: удвоить ${r.amt.toLocaleString("ru-RU")} 🪙? Угадай цвет карты (${r.n}/${r.max})`;
+}
+async function rkPick(p) {
+  if (!rkOn || slBusy) return; rkOn = false;
+  const { status, data } = await post("/api/slot/risk", p === "take" ? { collect: true } : { pick: p });
+  if (status !== 200) { rkShow(null); return; }
+  if (data.balance !== undefined) setBal(data.balance);
+  if (p === "take") { rkShow(null); $("slmsg").textContent = `Забрано ${data.collected.toLocaleString("ru-RU")} 🪙`; return; }
+  const cn = data.card === "red" ? "🔴 красная" : "⚫ чёрная";
+  if (data.won) { SFX.win(); $("sl_win").textContent = `🃏 ${cn} — угадали! Выигрыш ${data.amt.toLocaleString("ru-RU")} 🪙`; if (data.n < data.max) rkShow({ amt: data.amt, n: data.n, max: data.max }); else rkShow(null); }
+  else { SFX.lose(); rkShow(null); $("sl_win").textContent = `🃏 ${cn} — не угадали 💀`; }
+}
+$("rk_red").onclick = () => rkPick("red"); $("rk_black").onclick = () => rkPick("black"); $("rk_take").onclick = () => rkPick("take");
 $("sl_spin").onclick = () => { if (!autoOn) slSpin(); };
 
 // ---------- Автопрокрут: крутит подряд выбранное число раз, пока хватает монет ----------
