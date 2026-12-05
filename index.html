@@ -266,6 +266,18 @@
   .sy.spc .sy.bolt::before { opacity:.32; filter:none; }
   .sy.land .cnd { animation:cland .6s cubic-bezier(.2,1.4,.4,1); }
   @keyframes cland { 0% { transform:translateY(-40%) scale(1.35); filter:brightness(2); } 60% { transform:translateY(6%) scale(.94); filter:brightness(1.3); } 100% { transform:none; filter:none; } }
+  .machine.csb { position:relative; }
+  .cscnt { display:flex; gap:3px; width:max-content; margin:2px auto 6px; padding:3px; border:2px solid #f0b020; border-radius:9px; background:#0a1250; box-shadow:0 0 10px #f0b02088; }
+  .cscnt i { width:46px; height:20px; border-radius:5px; background:#0b1558; opacity:.45; font-style:normal; font:800 12px/20px sans-serif; color:#fff; text-align:center; transition:all .25s; }
+  .cscnt i.on { background:linear-gradient(#4db0ff,#1565ff); opacity:1; box-shadow:0 0 9px #4aa8ff; }
+  .sy.charge .cnd { filter:brightness(1.6) drop-shadow(0 0 10px #9fd8ff); }
+  .sy.zapped .cnd { filter:brightness(1.5) drop-shadow(0 0 12px #6cf); }
+  .zapsvg { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:6; overflow:visible; }
+  .flycoin { position:absolute; z-index:7; pointer-events:none; }
+  .cstw { position:absolute; inset:0; z-index:9; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(circle,#000c 30%,#000a); animation:cstwin .5s ease-out; }
+  .cstw small { font-size:calc(var(--cs)*.34); font-weight:900; font-style:italic; letter-spacing:1px; color:#ffd23a; -webkit-text-stroke:1px #7a3b00; text-shadow:0 3px 0 #b8610a, 0 0 18px #ffb300; }
+  .cstw b { font-size:calc(var(--cs)*.5); font-weight:900; color:#ffe27a; -webkit-text-stroke:1px #7a3b00; text-shadow:0 4px 0 #b8610a, 0 0 24px #ffb300; }
+  @keyframes cstwin { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:none; } }
   .sy.bolt.rsp::before { opacity:.5; filter:none; animation:bflick .16s linear infinite alternate; }
   @keyframes bflick { from { transform:scale(.8) rotate(-8deg); opacity:.15; } to { transform:scale(1.15) rotate(8deg); opacity:.65; } }
   .cnd { width:92%; aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; position:relative;
@@ -1477,7 +1489,7 @@ $("slbet").addEventListener("input", csJp);
 function slSelect(k) {
   if (slBusy || !SL) return;
   if (autoOn) autoStop("Автопрокрут остановлен");
-  slKey = k; const c = SL[k];
+  slKey = k; const c = SL[k]; document.querySelectorAll(".cscnt").forEach(e => e.remove());
   document.querySelectorAll(".slchip").forEach(x => x.classList.toggle("on", x.dataset.k === k));
   // размер ячейки подгоняем под ширину экрана
   const inner = Math.min(360, window.innerWidth - 32) - 32 - 26 - (c.reels - 1) * 6;
@@ -1593,7 +1605,7 @@ async function slSpin() {
   csBet = Math.max(bet, 1); csJp();
   const mch = $("machine");
   if (mch.classList.contains("csb")) {              // вернуться из бонус-поля к обычным барабанам
-    mch.classList.remove("csb");
+    mch.classList.remove("csb"); document.querySelectorAll(".cscnt").forEach(e => e.remove());
     slReels.forEach((rl, ci) => rl.firstChild.replaceChildren(...Array.from({ length: c.rows }, () => mkSym(rnd(csSyms(c, ci))))));
   }
   const { status, data } = await post("/api/slot/spin", { slot: key, bet, pack_id: free ? pk.id : undefined });
@@ -1644,7 +1656,12 @@ async function slSpin() {
     const setCell = (r, ci, el) => cellAt(r, ci).replaceWith(el);
     const coinEl = (v, j, fresh) => { const d = mkSym("c:" + (j || v)); if (fresh) d.classList.add("new"); return d; };
     const blank = () => { const d = document.createElement("div"); d.className = "sy bolt"; d.dataset.s = "·"; d.dataset.m = 1; return d; };
-    const strikeVal = (el, v) => { const b = el.querySelector(".cnd b"); csFit(b, csFmt(v * bet)); el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); };
+    const strikeVal = (el, v) => {                    // сумма на Strike плавно «накручивается»
+      const b = el.querySelector(".cnd b"), from = +el.dataset.v || 0, t0 = performance.now(), D = 700; el.dataset.v = v;
+      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+      const step = t => { const k = Math.min(1, (t - t0) / D); csFit(b, csFmt(Math.round((from + (v - from) * k) * bet))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    };
     const verdict = () => {
       setBal(data.balance); win.className = "slwin big";
       win.textContent = `🏆 ИТОГО +${data.payout.toLocaleString("ru-RU")} 🪙 (x${Math.round(data.payout / bet * 10) / 10})`;
@@ -1670,20 +1687,47 @@ async function slSpin() {
     bb.style.display = "block"; bb.textContent = "⚡ БОНУС ИГРА!";
     await wait(2300);
     m.classList.add("csb");
+    document.querySelectorAll(".cscnt").forEach(e => e.remove());
+    const cnt = document.createElement("div"); cnt.className = "cscnt"; cnt.innerHTML = "<i>1</i><i>2</i><i>3</i>"; m.after(cnt);
+    const ns = "http://www.w3.org/2000/svg", relRect = el => { const r = el.getBoundingClientRect(), mr = m.getBoundingClientRect(); return { x: r.left - mr.left - m.clientLeft, y: r.top - mr.top - m.clientTop, w: r.width, h: r.height }; };
+    const zap = (a, b) => {                           // молния между монетой и Strike
+      const A = relRect(a), B = relRect(b), ax = A.x + A.w / 2, ay = A.y + A.h / 2, bx = B.x + B.w / 2, by = B.y + B.h / 2, pts = [[ax, ay]];
+      for (let i = 1; i < 7; i++) pts.push([ax + (bx - ax) * i / 7 + (Math.random() - .5) * slCS * .55, ay + (by - ay) * i / 7 + (Math.random() - .5) * slCS * .55]);
+      pts.push([bx, by]);
+      const svg = document.createElementNS(ns, "svg"); svg.setAttribute("class", "zapsvg");
+      [["#3a8cff", 7, .55], ["#e8f6ff", 2.5, 1]].forEach(([col, w, op]) => {
+        const pl = document.createElementNS(ns, "polyline"); pl.setAttribute("points", pts.map(q => q.join(",")).join(" "));
+        pl.setAttribute("fill", "none"); pl.setAttribute("stroke", col); pl.setAttribute("stroke-width", w); pl.setAttribute("stroke-linejoin", "round"); pl.setAttribute("opacity", op);
+        pl.style.filter = "drop-shadow(0 0 5px #4aa8ff)"; svg.appendChild(pl);
+      });
+      m.appendChild(svg); setTimeout(() => svg.remove(), 420);
+    };
+    const flyCoin = (el, to) => {                     // копия монеты летит в Strike (барабан обрезает, поэтому летим поверх поля)
+      const cd = el.querySelector(".cnd"); if (!cd) return;
+      const A = relRect(cd), B = relRect(to), f = cd.cloneNode(true);
+      f.className = cd.className + " flycoin"; f.style.cssText = `left:${A.x}px;top:${A.y}px;width:${A.w}px;height:${A.h}px;transition:transform .55s cubic-bezier(.5,0,.8,.4),opacity .55s;`;
+      m.appendChild(f); cd.style.visibility = "hidden"; void f.offsetWidth;
+      f.style.transform = `translate(${B.x + B.w / 2 - A.x - A.w / 2}px,${B.y + B.h / 2 - A.y - A.h / 2}px) scale(.12)`; f.style.opacity = ".2";
+      setTimeout(() => f.remove(), 600);
+    };
     for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) setCell(r, ci, blank());
     let sum = 0, left = 3, tot = 0; const acc = {};   // acc — сколько собрал каждый Strike, tot — всего
     H.initial.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
     H.strikes.forEach(([r, ci]) => { const e = mkSym("STRIKE"); e.classList.add("new"); setCell(r, ci, e); });
-    const head = () => { bb.textContent = `⚡ БОНУС ИГРА · повторные вращения: ${left} · собрано ${X(tot)} 🪙`; };
+    const head = () => { bb.textContent = `⚡ БОНУС ИГРА · собрано ${X(tot)} 🪙`; [...cnt.children].forEach((e, i) => e.classList.toggle("on", i < left)); };
     head(); await wait(2000);
     const isBlank = el => el.classList.contains("bolt");
-    const collectAll = async cls => {                 // монеты улетают во все Strike, у каждого растёт счёт
-      cls[0].coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
-      await wait(1000);
+    const collectAll = async cls => {                 // молнии от Strike к монетам, монеты влетают в Strike, суммы растут
+      const coinEls = cls[0].coins.map(([r, ci]) => cellAt(r, ci)), tgts = cls.map(cl => cellAt(cl.cell[0], cl.cell[1]));
+      coinEls.forEach(ce => { ce.classList.add("charge"); tgts.forEach(t => zap(ce, t)); });
+      tgts.forEach(t => t.classList.add("zapped")); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
+      await wait(450);
+      coinEls.forEach(ce => flyCoin(ce, tgts[0]));
+      await wait(550);
       cls[0].coins.forEach(([r, ci]) => setCell(r, ci, blank()));
-      cls.forEach(cl => { const k = cl.cell.join(","); acc[k] = (acc[k] || 0) + cl.value; tot += cl.value; strikeVal(cellAt(cl.cell[0], cl.cell[1]), acc[k]); });
-      head(); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
-      await wait(1400);
+      cls.forEach((cl, i) => { const k = cl.cell.join(","); acc[k] = (acc[k] || 0) + cl.value; tot += cl.value; strikeVal(tgts[i], acc[k]); });
+      head(); await wait(900);
+      tgts.forEach(t => t.classList.remove("zapped"));
     };
     if (H.init_collect) await collectAll([H.init_collect]);
     const spinSide = st => {                          // настоящий прокрут боковых барабанов: символы летят сверху вниз, монеты выпадают
@@ -1722,6 +1766,13 @@ async function slSpin() {
       bb.textContent = "⚡ Собираем оставшиеся монеты…";
       H.rest.forEach(([r, ci]) => cellAt(r, ci).classList.add("hit"));
       await wait(1100); clearHits();
+    }
+    {                                                 // большой баннер TOTAL WIN со счётом
+      const d = document.createElement("div"); d.className = "cstw"; d.innerHTML = "<small>TOTAL WIN</small><b>0</b>"; m.appendChild(d);
+      const b0 = d.querySelector("b"), t0 = performance.now(), T = H.total * bet;
+      const st = t => { const k = Math.min(1, (t - t0) / 1600); b0.textContent = csFmt(Math.round(T * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(st); };
+      requestAnimationFrame(st); tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+      await wait(2800); d.remove();
     }
     bb.textContent = H.grand ? `🏆 GRAND! Бонус-игра завершена · +${X(H.total)} 🪙` : `⚡ Бонус-игра завершена: +${X(H.total)} 🪙`;
     verdict(); return;
