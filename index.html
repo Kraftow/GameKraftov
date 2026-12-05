@@ -272,8 +272,8 @@
   .cscnt i.on { background:linear-gradient(#4db0ff,#1565ff); opacity:1; box-shadow:0 0 9px #4aa8ff; }
   .sy.charge .cnd { filter:brightness(1.6) drop-shadow(0 0 10px #9fd8ff); }
   .sy.zapped .cnd { filter:brightness(1.5) drop-shadow(0 0 12px #6cf); }
-  .zapsvg { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:6; overflow:visible; }
-  .flycoin { position:absolute; z-index:7; pointer-events:none; }
+  svg.zapsvg { position:absolute !important; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:6; overflow:visible; }
+  .cnd.flycoin { position:absolute !important; z-index:7; pointer-events:none; margin:0; }
   .cstw { position:absolute; inset:0; z-index:9; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(circle,#000c 30%,#000a); animation:cstwin .5s ease-out; }
   .cstw small { font-size:calc(var(--cs)*.34); font-weight:900; font-style:italic; letter-spacing:1px; color:#ffd23a; -webkit-text-stroke:1px #7a3b00; text-shadow:0 3px 0 #b8610a, 0 0 18px #ffb300; }
   .cstw b { font-size:calc(var(--cs)*.5); font-weight:900; color:#ffe27a; -webkit-text-stroke:1px #7a3b00; text-shadow:0 4px 0 #b8610a, 0 0 24px #ffb300; }
@@ -1705,7 +1705,7 @@ async function slSpin() {
     const flyCoin = (el, to) => {                     // копия монеты летит в Strike (барабан обрезает, поэтому летим поверх поля)
       const cd = el.querySelector(".cnd"); if (!cd) return;
       const A = relRect(cd), B = relRect(to), f = cd.cloneNode(true);
-      f.className = cd.className + " flycoin"; f.style.cssText = `left:${A.x}px;top:${A.y}px;width:${A.w}px;height:${A.h}px;transition:transform .55s cubic-bezier(.5,0,.8,.4),opacity .55s;`;
+      f.className = cd.className + " flycoin"; f.style.cssText = `position:absolute;margin:0;left:${A.x}px;top:${A.y}px;width:${A.w}px;height:${A.h}px;transition:transform .55s cubic-bezier(.5,0,.8,.4),opacity .55s;`;
       m.appendChild(f); cd.style.visibility = "hidden"; void f.offsetWidth;
       f.style.transform = `translate(${B.x + B.w / 2 - A.x - A.w / 2}px,${B.y + B.h / 2 - A.y - A.h / 2}px) scale(.12)`; f.style.opacity = ".2";
       setTimeout(() => f.remove(), 600);
