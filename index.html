@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <title>Казино</title>
 <style>
@@ -259,6 +259,13 @@
                  padding:2px 7px; border-radius:3px; border:1px solid #fff3b0; box-shadow:0 2px 3px #000a; }
   .sy.bar span:first-child { transform:translateX(-7%) rotate(-4deg); } .sy.bar span:last-child { transform:translateX(7%) rotate(-2deg); }
   .sy.bolt::before { content:"⚡"; font-size:calc(var(--cs)*.5); opacity:.13; filter:grayscale(1) brightness(2); }
+  /* бонус-игра: настоящий прокрут боковых барабанов */
+  .sy.spc { display:block; overflow:hidden; padding:0; }
+  .sy.spc .spstrip { display:flex; flex-direction:column; will-change:transform; }
+  .sy.spc.mv .spstrip { filter:blur(1.6px); }
+  .sy.spc .sy.bolt::before { opacity:.32; filter:none; }
+  .sy.land .cnd { animation:cland .6s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes cland { 0% { transform:translateY(-40%) scale(1.35); filter:brightness(2); } 60% { transform:translateY(6%) scale(.94); filter:brightness(1.3); } 100% { transform:none; filter:none; } }
   .sy.bolt.rsp::before { opacity:.5; filter:none; animation:bflick .16s linear infinite alternate; }
   @keyframes bflick { from { transform:scale(.8) rotate(-8deg); opacity:.15; } to { transform:scale(1.15) rotate(8deg); opacity:.65; } }
   .cnd { width:92%; aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; position:relative;
@@ -273,12 +280,14 @@
   .cnd.j-MINI  { border-color:#9a4cf5; box-shadow:inset 0 0 0 calc(var(--cs)*.05) #5a1ca8, 0 0 10px #b070ff; } .cnd.j-MINI b { color:#c98aff; }
   .cnd.st { background:radial-gradient(circle at 50% 50%,#9be0ff,#2a7bff 50%,#0a2a9a); border-color:#f0b020; box-shadow:inset 0 0 0 2px #fff3, 0 0 14px #46b8ff, 0 3px 7px #000b; }
   .cnd.st::before { filter:none; opacity:.5; } .cnd.st b { color:#ff3b1f; text-shadow:-1px -1px 0 #ffd23a,1px -1px 0 #ffd23a,-1px 1px 0 #ffd23a,1px 1px 0 #ffd23a,0 2px 3px #000a; }
+  html, body, button, .sy, .reel, .machine { touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  input { -webkit-user-select:text; user-select:text; }
   .machine.teasing .reel:not(.tease) { filter:brightness(.72); }
   .reel.tease { position:relative; z-index:2; animation:teasep .4s ease-in-out infinite alternate; }
   @keyframes teasep { from { box-shadow:0 0 0 2px #ffd23a, 0 0 12px 2px #ff9d00; } to { box-shadow:0 0 0 4px #fff3a6, 0 0 30px 10px #ffd23a; } }
-  .sy.new .cnd { animation:cnpop .5s cubic-bezier(.2,1.3,.4,1); }
-  .sy.coll .cnd { animation:cnout .55s ease-in forwards; }
-  .sy.pop .cnd { animation:cnpop .5s cubic-bezier(.2,1.3,.4,1); }
+  .sy.new .cnd { animation:cnpop .7s cubic-bezier(.2,1.3,.4,1); }
+  .sy.coll .cnd { animation:cnout .85s ease-in forwards; }
+  .sy.pop .cnd { animation:cnpop .7s cubic-bezier(.2,1.3,.4,1); }
   @keyframes cnpop { 0% { transform:scale(.1) rotate(-120deg); opacity:0; } 70% { transform:scale(1.18); opacity:1; } 100% { transform:scale(1); } }
   @keyframes cnout { to { transform:translateY(-30%) scale(.05); opacity:0; } }
 
@@ -960,6 +969,9 @@
 
 <script>
 const tg = Telegram.WebApp; tg.ready(); tg.expand();
+// iOS игнорирует user-scalable: гасим зум двойным касанием и щипком вручную
+(() => { let last = 0; document.addEventListener("touchend", e => { const t = Date.now(); if (t - last < 350 && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); last = t; }, { passive: false });
+  ["gesturestart", "gesturechange", "gestureend"].forEach(g => document.addEventListener(g, e => e.preventDefault())); })();
 try { tg.setHeaderColor("#0b0b1e"); tg.setBackgroundColor("#0b0b1e"); } catch (e) {}
 const btn = document.getElementById("btn"), timerEl = document.getElementById("timer"),
       resEl = document.getElementById("result"), canvas = document.getElementById("wheel");
@@ -1523,7 +1535,7 @@ const csSyms = (c, ci) => (c.hold && ci === 1) ? c.symbols.filter(x => !x.starts
 function slAnimate(c, grid, turbo, mults) {
   const down = !!c.hold;                                          // «Монетный удар»: прокрут сверху вниз, барабаны встают по очереди
   const tease = down && grid.some(r => r[0].startsWith("c:")) && grid.some(r => r[1] === "STRIKE");   // монета + Strike -> интрига на 3-м барабане
-  const machine = $("machine"), durOf = ci => down ? (turbo ? 0.22 + ci * 0.1 : 0.45 + ci * 0.28) : (turbo ? 0.3 + ci * 0.07 : 1.0 + ci * 0.3);
+  const machine = $("machine"), durOf = ci => down ? (turbo ? 0.3 + ci * 0.14 : 1.0 + ci * 0.55) : (turbo ? 0.3 + ci * 0.07 : 1.0 + ci * 0.3);
   if (tease) {
     setTimeout(() => {                                            // первые два барабана встали: подсвечиваем монету, Strike и 3-й барабан
       slReels[0].firstChild.querySelectorAll(".cnd:not(.st)").forEach(e => e.parentElement.classList.add("hit"));
@@ -1536,10 +1548,10 @@ function slAnimate(c, grid, turbo, mults) {
     const mOf = ri => (mults ? mults[ri][ci] : 1);
     const rs = reel.firstChild, cur = [...rs.children].map(x => [x.dataset.s, +x.dataset.m || 1]);
     const slow = tease && ci === 2;
-    const n = down ? (slow ? (turbo ? 12 : 26) : turbo ? 4 : 7 + ci * 3) : (turbo ? 5 : 14 + ci * 6);   // сколько символов «пролетит» мимо
+    const n = down ? (slow ? (turbo ? 14 : 36) : turbo ? 5 : 9 + ci * 5) : (turbo ? 5 : 14 + ci * 6);   // сколько символов «пролетит» мимо
     const fin = grid.map((r, ri) => [r[ci], mOf(ri)]), mid = Array.from({ length: n }, () => [rnd(csSyms(c, ci)), 1]);
     const col = down ? [...fin, ...mid, ...cur] : [...cur, ...mid, ...fin];
-    const dur = slow ? (turbo ? 1.1 : 2.4) : durOf(ci), full = (c.rows + n) * slCS;
+    const dur = slow ? (turbo ? 1.6 : 4.2) : durOf(ci), full = (c.rows + n) * slCS;
     rs.style.transition = "none"; rs.style.transform = down ? `translateY(${-full}px)` : "translateY(0)";
     rs.replaceChildren(...col.map(([s, m]) => mkSym(s, m))); reel.classList.add("blur");
     void rs.offsetHeight;
@@ -1644,51 +1656,72 @@ async function slSpin() {
     setBal(balStart + data.base_payout); hitWins(data.wins);
     if (data.base_payout > 0) win.textContent = `+${data.base_payout} 🪙`;
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
-    await wait(turbo ? 400 : 1000); clearHits();
+    await wait(turbo && H.mode === "strike" ? 400 : 1500); clearHits();
     if (H.mode === "strike") {                        // Strike + монеты в основной игре
       bb.style.display = "block"; bb.textContent = "⚡ COIN STRIKE!";
       H.coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
-      await wait(turbo ? 300 : 700);
+      await wait(turbo ? 300 : 1100);
       H.cells.forEach(([r, ci]) => strikeVal(cellAt(r, ci), H.total));
       bb.textContent = `⚡ COIN STRIKE: +${X(H.total)} 🪙`;
-      await wait(turbo ? 400 : 1000); verdict(); return;
+      await wait(turbo ? 400 : 1700); verdict(); return;
     }
     // ----- Бонус-игра -----
     const m = $("machine");
     bb.style.display = "block"; bb.textContent = "⚡ БОНУС ИГРА!";
-    await wait(turbo ? 500 : 1300);
+    await wait(2300);
     m.classList.add("csb");
     for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) setCell(r, ci, blank());
     let sum = 0, left = 3, tot = 0; const acc = {};   // acc — сколько собрал каждый Strike, tot — всего
     H.initial.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
     H.strikes.forEach(([r, ci]) => { const e = mkSym("STRIKE"); e.classList.add("new"); setCell(r, ci, e); });
     const head = () => { bb.textContent = `⚡ БОНУС ИГРА · повторные вращения: ${left} · собрано ${X(tot)} 🪙`; };
-    head(); await wait(turbo ? 500 : 1200);
+    head(); await wait(2000);
     const isBlank = el => el.classList.contains("bolt");
     const collectAll = async cls => {                 // монеты улетают во все Strike, у каждого растёт счёт
       cls[0].coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
-      await wait(turbo ? 300 : 650);
+      await wait(1000);
       cls[0].coins.forEach(([r, ci]) => setCell(r, ci, blank()));
       cls.forEach(cl => { const k = cl.cell.join(","); acc[k] = (acc[k] || 0) + cl.value; tot += cl.value; strikeVal(cellAt(cl.cell[0], cl.cell[1]), acc[k]); });
       head(); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("heavy");
-      await wait(turbo ? 300 : 800);
+      await wait(1400);
     };
     if (H.init_collect) await collectAll([H.init_collect]);
+    const spinSide = st => {                          // настоящий прокрут боковых барабанов: символы летят сверху вниз, монеты выпадают
+      const hasCoin = st.new.length > 0, coinSyms = c.symbols.filter(x => x.startsWith("c:")), jobs = [];
+      for (let ci = 0; ci < c.reels; ci++) { if (ci === 1) continue;
+        for (let r = 0; r < c.rows; r++) { const el = cellAt(r, ci); if (isBlank(el)) jobs.push([r, ci, el]); } }
+      return Promise.all(jobs.map(([r, ci, el]) => new Promise(done => {
+        const nw = st.new.find(x => x[0] === r && x[1] === ci);
+        const fin = nw ? coinEl(nw[2], nw[3], false) : blank();
+        const n = (ci === 0 ? 12 : 20) + r * 2;
+        const strip = [fin, ...Array.from({ length: n }, () => (coinSyms.length && Math.random() < .3) ? mkSym(rnd(coinSyms)) : blank()), blank()];
+        const dur = (ci === 0 ? (hasCoin ? 1.7 : 1.2) : (hasCoin ? 2.6 : 1.7)) + r * 0.12;
+        const w = document.createElement("div"); w.className = "sy spc mv";
+        const sp = document.createElement("div"); sp.className = "spstrip"; sp.append(...strip); w.appendChild(sp);
+        el.replaceWith(w);
+        sp.style.transition = "none"; sp.style.transform = `translateY(${-(strip.length - 1) * slCS}px)`; void sp.offsetHeight;
+        sp.style.transition = `transform ${dur}s cubic-bezier(.3,.75,.35,1.06)`; sp.style.transform = "translateY(0)";
+        setTimeout(() => w.classList.remove("mv"), dur * 800);
+        setTimeout(() => {
+          w.replaceWith(fin);
+          if (nw) { fin.classList.add("land"); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); }
+          done();
+        }, dur * 1000 + 40);
+      })));
+    };
     for (const st of H.steps) {
-      const blanks = []; for (let r = 0; r < c.rows; r++) for (let ci = 0; ci < c.reels; ci++) { const el = cellAt(r, ci); if (isBlank(el) && ci !== 1) { el.classList.add("rsp"); blanks.push(el); } }
-      await wait(turbo ? 250 : 700);
-      blanks.forEach(el => el.classList.remove("rsp"));
-      st.new.forEach(([r, ci, v, j]) => { setCell(r, ci, coinEl(v, j, true)); sum += v; });
+      await spinSide(st);                             // прокрут идёт в полную скорость, без турбо
+      st.new.forEach(([r, ci, v, j]) => { sum += v; if (isBlank(cellAt(r, ci))) setCell(r, ci, coinEl(v, j, true)); });
       st.strike.forEach(([r, ci]) => { const e = mkSym("STRIKE"); e.classList.add("new"); setCell(r, ci, e); });
-      if (st.new.length || st.strike.length) tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium");
+      if (st.strike.length) tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium");
       left = st.left; head();
-      await wait(st.new.length || st.strike.length ? (turbo ? 400 : 900) : (turbo ? 100 : 300));
+      await wait(st.new.length || st.strike.length ? 1400 : 500);
       if (st.collect.length) await collectAll(st.collect);
     }
     if (H.rest.length) {                              // оставшиеся монеты выплачиваются в конце
       bb.textContent = "⚡ Собираем оставшиеся монеты…";
       H.rest.forEach(([r, ci]) => cellAt(r, ci).classList.add("hit"));
-      await wait(turbo ? 400 : 1100); clearHits();
+      await wait(1100); clearHits();
     }
     bb.textContent = H.grand ? `🏆 GRAND! Бонус-игра завершена · +${X(H.total)} 🪙` : `⚡ Бонус-игра завершена: +${X(H.total)} 🪙`;
     verdict(); return;
