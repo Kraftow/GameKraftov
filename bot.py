@@ -686,14 +686,20 @@ async def admin_broadcast(req: Request):
     return {"ok": True, "recipients": n}
 
 
-# ---------- Блэкджек ----------
+# ---------- Игра «21» (Очко) ----------
 SUITS = "♠♥♦♣"
 RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
 
 
 def card_val(c: str) -> int:
     r = c[:-1]
-    return 11 if r == "A" else 10 if r in ("J", "Q", "K") else int(r)
+    # 2–10 по номиналу, валет 2, дама 3, король 4, туз 11 (или 1 при переборе)
+    return 11 if r == "A" else {"J": 2, "Q": 3, "K": 4}.get(r) or int(r)
+
+
+def is_golden(cards) -> bool:
+    """Золотое очко: два туза на первой раздаче — мгновенная победа."""
+    return len(cards) == 2 and all(c[:-1] == "A" for c in cards)
 
 
 def hand_value(cards) -> int:
@@ -735,7 +741,7 @@ def bj_view(uid: int, g: dict, outcome=None, payout=0) -> dict:
 
 def bj_settle(uid: int, g: dict, outcome: str) -> dict:
     bet = g["bet"]
-    payout = {"blackjack": bet + bet * 3 // 2, "win": bet * 2, "push": bet, "lose": 0}[outcome]
+    payout = {"golden": bet + bet * 3 // 2, "win": bet * 2, "push": bet, "lose": 0}[outcome]
     if payout:
         add_balance(uid, payout, f"bj {outcome}")
     db.execute("DELETE FROM bj WHERE user_id=?", (uid,))
@@ -786,12 +792,12 @@ async def bj_start(req: Request):
         secrets.SystemRandom().shuffle(deck)
         g = {"deck": deck, "player": [deck.pop(), deck.pop()], "dealer": [], "bet": bet}
         g["dealer"] = [g["deck"].pop(), g["deck"].pop()]
-        p_bj, d_bj = hand_value(g["player"]) == 21, hand_value(g["dealer"]) == 21
-        if p_bj and d_bj:
+        p_gold, d_gold = is_golden(g["player"]), is_golden(g["dealer"])
+        if p_gold and d_gold:
             return bj_settle(uid, g, "push")
-        if p_bj:
-            return bj_settle(uid, g, "blackjack")
-        if d_bj:
+        if p_gold:
+            return bj_settle(uid, g, "golden")  # золотое очко — мгновенная победа
+        if d_gold:
             return bj_settle(uid, g, "lose")
         bj_save(uid, g)
         return bj_view(uid, g)
@@ -2507,7 +2513,7 @@ def _mail_hash(uid: int, email: str, code: str) -> str:
 
 
 _WIN_SQL = ("(reason='coin win' OR reason='shell win' OR reason LIKE '%slot %win%' "
-            "OR reason IN ('bj win','bj blackjack','ttt win','vp win','mines cashout','twist win'))")
+            "OR reason IN ('bj win','bj golden','bj blackjack','ttt win','vp win','mines cashout','twist win'))")
 _ROUND_SQL = ("(reason IN ('bj bet','ttt bet','vp bet','mines bet','twist bet') OR reason LIKE 'coin %' "
               "OR reason LIKE 'shell %' OR reason LIKE '%slot %')")
 

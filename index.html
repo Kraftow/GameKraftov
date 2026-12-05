@@ -508,7 +508,7 @@
   <div class="sec">🎲 Игры</div>
   <div class="grid">
     <div class="tile t-coin" data-open="1"><div class="ic">🥟</div><div class="tt">Пельмень / Тапок</div><div class="ts">Угадал — ставка x2</div></div>
-    <div class="tile t-bj" data-open="2"><div class="ic">🃏</div><div class="tt">Блэкджек</div><div class="ts">Выплата 3:2</div></div>
+    <div class="tile t-bj" data-open="2"><div class="ic">🃏</div><div class="tt">21 (Очко)</div><div class="ts">Золотое очко · 3:2</div></div>
     <div class="tile t-ttt" data-open="3"><div class="ic">❌</div><div class="tt">Крестики-нолики</div><div class="ts">Победа — x2</div></div>
     <div class="tile t-shl" data-open="4"><div class="ic">🥤</div><div class="tt">Наперстки</div><div class="ts">Угадал — x2.7</div></div>
     <div class="tile t-vp" data-open="6"><span class="bd hot">NEW</span><div class="ic">♠️</div><div class="tt">Видео-покер</div><div class="ts">Jacks or Better · до x250</div></div>
@@ -533,7 +533,7 @@
   </div>
 
   <div class="card" id="gc2" style="display:none">
-    <h2>🃏 Блэкджек</h2>
+    <h2>🃏 21 (Очко)</h2>
     <div class="hl">Дилер <b id="bj_dv"></b></div><div class="hand" id="bj_d"></div>
     <div class="hl">Вы <b id="bj_pv"></b></div><div class="hand" id="bj_p"></div>
     <div id="bj_bet_box">
@@ -545,7 +545,7 @@
       <button id="bj_hit">Взять</button><button id="bj_stand">Хватит</button><button id="bj_double">Удвоить</button>
     </div>
     <div class="msg" id="bjmsg"></div>
-    <div style="opacity:.6;font-size:13px;text-align:center">Блэкджек платит 3:2, дилер берёт до 17, ничья возвращает ставку.</div>
+    <div style="opacity:.6;font-size:13px;text-align:center">Карты: 2–10 по номиналу, валет 2, дама 3, король 4, туз 11 (или 1, если перебор). Два туза — «золотое очко»: мгновенная победа, выплата 3:2. Дилер берёт до 17, ничья возвращает ставку.</div>
   </div>
 
   <div class="card" id="gc3" style="display:none">
@@ -1260,7 +1260,7 @@ $("flip").onclick = async () => {
 };
 
 // ---------- открытие игры из меню ----------
-const GAME_TITLES = { 1:"🥟 Пельмень / Тапок", 2:"🃏 Блэкджек", 3:"❌⭕ Крестики-нолики", 4:"🥤 Наперстки", 5:"🎰 Слоты", 6:"♠️ Видео-покер", 7:"💣 Минное поле", 8:"🌀 Твист" };
+const GAME_TITLES = { 1:"🥟 Пельмень / Тапок", 2:"🃏 21 (Очко)", 3:"❌⭕ Крестики-нолики", 4:"🥤 Наперстки", 5:"🎰 Слоты", 6:"♠️ Видео-покер", 7:"💣 Минное поле", 8:"🌀 Твист" };
 function openGame(n, slotKey) {
   SFX.click();
   showPage(2);
@@ -1295,9 +1295,9 @@ function renderBJ(st) {
   if (!st.active) {
     const net = st.payout - st.bet;
     $("bjmsg").textContent = {
-      blackjack: `🃏 Блэкджек! +${net} 🪙`, win: `🎉 Победа! +${net} 🪙`,
+      golden: `🌟 Золотое очко! +${net} 🪙`, blackjack: `🌟 Золотое очко! +${net} 🪙`, win: `🎉 Победа! +${net} 🪙`,
       push: "🤝 Ничья, ставка возвращена", lose: `💀 Проигрыш −${st.bet} 🪙` }[st.outcome];
-    st.outcome === "blackjack" ? SFX.bigWin() : st.outcome === "win" ? SFX.win() : st.outcome === "lose" ? SFX.lose() : SFX.coin();
+    (st.outcome === "golden" || st.outcome === "blackjack") ? SFX.bigWin() : st.outcome === "win" ? SFX.win() : st.outcome === "lose" ? SFX.lose() : SFX.coin();
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(st.outcome==="lose" ? "error" : st.outcome==="push" ? "warning" : "success");
   } else { SFX.card(); $("bjmsg").textContent = ""; }
 }
