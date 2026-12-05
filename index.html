@@ -251,6 +251,17 @@
   .sy .shd { font-weight:900; color:#ffd23a; font-size:calc(var(--cs)*.55); text-shadow:0 2px 0 #8a5a00, 0 0 8px #ffb300; letter-spacing:-4px; }
   .sy .shs { filter:hue-rotate(250deg) saturate(1.6); }
   .shx2 { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:calc(var(--cs)*1.2); font-weight:900; font-style:italic; color:#e0121c; -webkit-text-stroke:2px #ffd23a; text-shadow:0 0 24px #ffd23a; pointer-events:none; z-index:5; animation:bob 1s ease-in-out infinite; }
+
+  .t-deep { background:linear-gradient(150deg,#1a8ab0,#041a2c); } .t-jade { background:linear-gradient(150deg,#1f9a6a,#2a0808); }
+  .tile .ic svg { width:60px; height:60px; display:block; }
+  .sltitle { display:none; text-align:center; margin:8px 0 0; font-weight:900; font-size:22px; letter-spacing:1px; }
+  .sltitle.on { display:block; }
+  .sltitle.deep { color:#ffe9a0; -webkit-text-stroke:1px #4d3200; text-shadow:0 2px 0 #b8820f, 0 0 16px #3ac0d8; }
+  .sltitle.jade { color:#ffe58a; -webkit-text-stroke:1px #5a0a0a; text-shadow:0 2px 0 #b8610a, 0 0 16px #ff4a3a; }
+  .machine.th-deep { background:linear-gradient(180deg,#06304a,#031a2c); border:3px solid #3ac0d8; box-shadow:0 0 26px #1aa0c8aa, inset 0 0 18px #000a; }
+  .machine.th-deep .reel { background:linear-gradient(#04202f,#0a3f5c 50%,#04202f); border:1px solid #1d6a86; border-radius:6px; }
+  .machine.th-jade { background:linear-gradient(180deg,#3a0a0a,#160404); border:3px solid #e0a020; box-shadow:0 0 26px #e0a020aa, inset 0 0 18px #000a; }
+  .machine.th-jade .reel { background:linear-gradient(#240808,#4a1414 50%,#240808); border:1px solid #8a5a10; border-radius:6px; }
   .csjp { display:none; grid-template-columns:1fr 1fr; gap:6px 8px; margin:10px auto 0; max-width:340px; }
   .csjp.on { display:grid; }
   .cslogo { grid-column:1/-1; text-align:center; font-size:30px; font-weight:900; font-style:italic; letter-spacing:1px; line-height:1;
@@ -514,6 +525,8 @@
     <div class="tile t-pha" data-open="5" data-slot="pharaoh"><span class="bd hot">NEW</span><div class="ic">🏺</div><div class="tt">Золото Фараона</div><div class="ts">5×3 · 10 линий · x900</div></div>
     <div class="tile t-spc" data-open="5" data-slot="space"><span class="bd hot">NEW</span><div class="ic">🚀</div><div class="tt">Космо-Рейс</div><div class="ts">4×3 · 8 линий · x300</div></div>
     <div class="tile t-cdy" data-open="5" data-slot="candy"><span class="bd hot">NEW</span><div class="ic">🍭</div><div class="tt">Сладкая жизнь</div><div class="ts">3×3 · 9 линий · x400</div></div>
+    <div class="tile t-deep" data-open="5" data-slot="deep"><span class="bd hot">NEW</span><div class="ic" data-svg="d_book"></div><div class="tt">Книга Глубин</div><div class="ts">5×3 · 10 линий · x1000</div></div>
+    <div class="tile t-jade" data-open="5" data-slot="jade"><span class="bd hot">NEW</span><div class="ic" data-svg="j_dragon"></div><div class="tt">Нефритовый Дракон</div><div class="ts">5×3 · 10 линий · x1000</div></div>
     <div class="tile t-sh" data-open="5" data-slot="superhot"><span class="bd hot">27 ЛИНИЙ</span><div class="ic">🔥</div><div class="tt">Супер Хот</div><div class="ts">3×3 · 27 путей · 4 джекпота</div></div>
     <div class="tile t-cs" data-open="5" data-slot="coinstrike"><span class="bd hot">HOLD &amp; WIN</span><div class="ic">💰</div><div class="tt">Монетный удар</div><div class="ts">3×3 · бонус-игра · GRAND x1000</div></div>
   </div>
@@ -595,6 +608,7 @@
     <div class="csjp" id="cs_jp"><div class="cslogo">COIN <i>STRIKE</i></div>
       <div class="jp GRAND"><small>GRAND</small><b id="jp_GRAND">0</b></div><div class="jp MAJOR"><small>MAJOR</small><b id="jp_MAJOR">0</b></div>
       <div class="jp MINOR"><small>MINOR</small><b id="jp_MINOR">0</b></div><div class="jp MINI"><small>MINI</small><b id="jp_MINI">0</b></div></div>
+    <div class="sltitle" id="sl_title"></div>
     <div class="shjp" id="sh_jp"><div class="shlogo"><i>7</i>SUPREME HOT</div>
       <div class="shj"><span>♠️</span><b id="shj_spade">0</b></div><div class="shj"><span>♥️</span><b id="shj_heart">0</b></div>
       <div class="shj"><span>♦️</span><b id="shj_diamond">0</b></div><div class="shj"><span>♣️</span><b id="shj_club">0</b></div></div>
@@ -1584,9 +1598,39 @@ function csCoin(d, k, strike, val) {                  // k: число (x ста
   else if (j) { b.textContent = j; b.style.fontSize = "calc(var(--cs)*.2)"; } else csFit(b, csFmt(+k * csBet));
   c.appendChild(b); d.appendChild(c);
 }
+
+// ---------- нарисованные символы новых слотов (SVG, без эмодзи) ----------
+const SVGSYM = (() => {
+  const g = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  const rg = (id, a, b) => `<radialGradient id="${id}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+  const sv = (defs, body) => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="width:94%;height:94%;display:block">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
+  const L = (id, ch, a, b, st, font) => sv(g(id, a, b), `<text x="50" y="79" text-anchor="middle" font-size="86" font-weight="900" font-family="${font}" fill="url(#${id})" stroke="${st}" stroke-width="3" paint-order="stroke">${ch}</text>`);
+  const SER = "Georgia,'Times New Roman',serif", SAN = "'Trebuchet MS',Arial,sans-serif";
+  const wild = t => `<rect x="27" y="72" width="46" height="12" rx="3" fill="#7a1010" stroke="#ffe58a" stroke-width="1.5"/><text x="50" y="82" text-anchor="middle" font-size="10" font-weight="900" fill="#ffe58a" font-family="Arial,sans-serif">${t}</text>`;
+  return {
+    d_J: L("dJ", "J", "#9be8ff", "#1b8fc0", "#07344d", SER), d_Q: L("dQ", "Q", "#e0b3ff", "#8a3fd0", "#2e0f4d", SER),
+    d_K: L("dK", "K", "#ffb0a0", "#e04a4a", "#4d1010", SER), d_A: L("dA", "A", "#ffe9a0", "#e0a020", "#4d3200", SER),
+    d_shell: sv(g("dsh", "#ffd6e0", "#e07a9a"), `<path d="M50 88 L12 46 Q10 22 32 15 Q50 9 68 15 Q90 22 88 46 Z" fill="url(#dsh)" stroke="#7a2a45" stroke-width="3"/><path d="M50 88 L25 23 M50 88 L38 13 M50 88 L50 10 M50 88 L62 13 M50 88 L75 23" stroke="#b34a6c" stroke-width="2.5" fill="none"/><rect x="37" y="85" width="26" height="9" rx="3" fill="#b34a6c" stroke="#7a2a45" stroke-width="2"/>`),
+    d_pearl: sv(g("dcl", "#5a6ad0", "#232a70") + rg("dpr", "#ffffff", "#e8b8d8"), `<ellipse cx="50" cy="74" rx="38" ry="17" fill="url(#dcl)" stroke="#10133a" stroke-width="3"/><circle cx="50" cy="46" r="27" fill="url(#dpr)" stroke="#9a86b0" stroke-width="2"/><ellipse cx="41" cy="36" rx="8" ry="5" fill="#fff" opacity=".9"/>`),
+    d_anchor: sv("", `<g fill="none" stroke="#3d2a00" stroke-width="13" stroke-linecap="round"><circle cx="50" cy="19" r="8"/><path d="M50 28V84M31 44H69M19 62Q23 86 50 86Q77 86 81 62"/></g><g fill="none" stroke="#ffd166" stroke-width="7" stroke-linecap="round"><circle cx="50" cy="19" r="8"/><path d="M50 28V84M31 44H69M19 62Q23 86 50 86Q77 86 81 62"/></g>`),
+    d_trident: sv("", `<g fill="none" stroke="#3d2a00" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M50 92V28M25 18V42Q25 58 50 58Q75 58 75 42V18M50 10V28"/></g><g fill="none" stroke="#ffd166" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M50 92V28M25 18V42Q25 58 50 58Q75 58 75 42V18M50 10V28"/></g>`),
+    d_book: sv(g("dbk", "#2ab0c8", "#0a4a6a") + rg("dbe", "#ffffff", "#ffd166"), `<rect x="15" y="9" width="70" height="82" rx="7" fill="url(#dbk)" stroke="#3d2a00" stroke-width="3.5"/><rect x="15" y="9" width="10" height="82" rx="4" fill="#d19a1c" stroke="#3d2a00" stroke-width="2.5"/><rect x="31" y="17" width="47" height="66" rx="4" fill="none" stroke="#ffe58a" stroke-width="2"/><circle cx="55" cy="42" r="15" fill="url(#dbe)" stroke="#ffe58a" stroke-width="2.5"/><path d="M44 44Q49 36 55 44T66 44" stroke="#0a4a6a" stroke-width="2.5" fill="none"/>${wild("WILD")}`),
+    j_J: L("jJ", "J", "#b8ffd8", "#1da870", "#06402a", SAN), j_Q: L("jQ", "Q", "#d6f5ff", "#3a9ad0", "#0a3050", SAN),
+    j_K: L("jK", "K", "#ffd0d0", "#e04848", "#4d1010", SAN), j_A: L("jA", "A", "#fff0a0", "#e0a020", "#4d3200", SAN),
+    j_coin: sv(rg("jc", "#fff3b0", "#d89a12"), `<circle cx="50" cy="50" r="40" fill="url(#jc)" stroke="#6b4300" stroke-width="4"/><circle cx="50" cy="50" r="31" fill="none" stroke="#fff3b0" stroke-width="2.5"/><rect x="39" y="39" width="22" height="22" fill="#160404" stroke="#6b4300" stroke-width="3"/>`),
+    j_lantern: sv(rg("jl", "#ff7a6a", "#a80f0f"), `<rect x="43" y="4" width="14" height="9" fill="#e0a020" stroke="#6b4300" stroke-width="2"/><ellipse cx="50" cy="48" rx="33" ry="35" fill="url(#jl)" stroke="#5a0a0a" stroke-width="3"/><path d="M50 13V83M33 17Q16 48 33 79M67 17Q84 48 67 79" stroke="#6b1010" fill="none" stroke-width="2.5"/><rect x="35" y="80" width="30" height="8" rx="2" fill="#e0a020" stroke="#6b4300" stroke-width="2"/><path d="M50 88V98" stroke="#e0a020" stroke-width="4" stroke-linecap="round"/>`),
+    j_fan: sv(g("jf", "#ff6a5a", "#b01818"), `<path d="M50 90L6 42A62 62 0 0 1 94 42Z" fill="url(#jf)" stroke="#e0a020" stroke-width="4" stroke-linejoin="round"/><path d="M50 90L22 30M50 90L36 21M50 90L50 17M50 90L64 21M50 90L78 30" stroke="#ffd166" stroke-width="2.5" fill="none"/><circle cx="50" cy="90" r="5" fill="#ffd166" stroke="#6b4300" stroke-width="2"/>`),
+    j_koi: sv(g("jk", "#ffb060", "#e0501a"), `<path d="M16 50Q38 18 72 40L93 22L88 50L93 78L72 60Q38 82 16 50Z" fill="url(#jk)" stroke="#6b2200" stroke-width="3" stroke-linejoin="round"/><path d="M40 28Q52 14 62 34" fill="#ffd0a0" stroke="#6b2200" stroke-width="2.5"/><circle cx="30" cy="46" r="4" fill="#160404"/><circle cx="29" cy="45" r="1.4" fill="#fff"/><path d="M44 44Q50 50 44 58M56 44Q62 50 56 56" stroke="#a83a0a" stroke-width="2.5" fill="none"/>`),
+    j_dragon: sv(rg("jd", "#7af0b8", "#0a7a4a"), `<circle cx="50" cy="48" r="40" fill="url(#jd)" stroke="#e0a020" stroke-width="5"/><circle cx="50" cy="48" r="32" fill="none" stroke="#ffe58a" stroke-width="2"/><text x="50" y="64" text-anchor="middle" font-size="46" font-weight="900" fill="#ffe58a" stroke="#4d3200" stroke-width="1.5" font-family="'Songti SC','SimSun','Noto Serif CJK SC',serif">龙</text>${wild("WILD")}`),
+    j_pearl: sv(rg("jp", "#ffffff", "#5ad0e8"), `<circle cx="50" cy="50" r="44" fill="#7fe9ff" opacity=".25"/><circle cx="50" cy="50" r="31" fill="url(#jp)" stroke="#e0a020" stroke-width="4"/><ellipse cx="40" cy="38" rx="9" ry="6" fill="#fff" opacity=".9"/><rect x="24" y="76" width="52" height="12" rx="3" fill="#0a5a7a" stroke="#ffe58a" stroke-width="1.5"/><text x="50" y="86" text-anchor="middle" font-size="10" font-weight="900" fill="#ffe58a" font-family="Arial,sans-serif">SCATTER</text>`),
+  };
+})();
+const SLICON = { deep: "d_book", jade: "j_dragon" }, SLTITLE = { deep: "КНИГА ГЛУБИН", jade: "НЕФРИТОВЫЙ ДРАКОН" };
+document.querySelectorAll("[data-svg]").forEach(e => { e.innerHTML = SVGSYM[e.dataset.svg]; });
 const SHSYM = { cherry: "🍒", apricot: "🍊", apple: "🍎", grapes: "🍇", bell: "🔔", star: "⭐" };
 const mkSym = (s, m) => {
   const d = document.createElement("div"); d.className = "sy"; d.dataset.s = s; d.dataset.m = m || 1;
+  if (SVGSYM[s]) { d.innerHTML = SVGSYM[s]; if (m > 1) { const b = document.createElement("span"); b.className = "mb"; b.textContent = "x" + m; d.appendChild(b); } return d; }
   if (s === "seven" || s === "dollar" || s === "star" || s === "bar" || SHSYM[s]) {
     if (s === "bar") { d.classList.add("bar"); d.innerHTML = "<span>BAR</span><span>BAR</span>"; }
     else { const e = document.createElement("span"); if (s === "seven") { e.className = "sh7"; e.textContent = "77"; } else if (s === "dollar") { e.className = "shd"; e.textContent = "$$"; } else { e.textContent = SHSYM[s]; if (s === "star") e.className = "shs"; } d.appendChild(e); }
@@ -1601,6 +1645,7 @@ const mkSym = (s, m) => {
   return d;
 };
 const slLabel = s => {
+  if (SVGSYM[s]) { const i = document.createElement("span"); i.innerHTML = SVGSYM[s]; i.style.cssText = "display:inline-block;width:30px;height:30px;vertical-align:middle"; return i; }
   if (s === "seven") return document.createTextNode("77"); if (s === "dollar") return document.createTextNode("$$"); if (s === "bar") return document.createTextNode("BAR");
   if (SHSYM[s]) return document.createTextNode(SHSYM[s]);
   if (s[0] !== "@") return document.createTextNode(s);
@@ -1616,7 +1661,7 @@ async function slLoad() {
   ["pug", "beag", "rott", "lep"].forEach(n => { new Image().src = "/static/" + n + ".png"; }); new Image().src = "/static/bonus.jpg";
   Object.keys(SL).forEach(k => {
     const c = SL[k], d = document.createElement("div"); d.className = "slchip"; d.dataset.k = k;
-    const e = document.createElement("span"); e.textContent = c.emoji;
+    const e = document.createElement("span"); if (SLICON[k]) { e.innerHTML = SVGSYM[SLICON[k]]; e.style.cssText = "display:block;width:34px;height:34px;margin:0 auto"; } else e.textContent = c.emoji;
     const t = document.createElement("div"); t.textContent = c.name;
     const s = document.createElement("small"); s.textContent = `${c.reels}×${c.rows} · ${c.lines} ${c.lines === 1 ? "линия" : c.lines < 5 ? "линии" : "линий"}`;
     d.append(e, t, s); d.onclick = () => slSelect(k); $("sl_pick").appendChild(d);
@@ -1640,7 +1685,8 @@ function slSelect(k) {
   const inner = Math.min(360, window.innerWidth - 32) - 32 - 26 - (c.reels - 1) * 6;
   slCS = Math.max(34, Math.min(c.rows === 1 ? 96 : c.reels <= 3 ? (c.hold ? 92 : 78) : 64, Math.floor(inner / c.reels)));
   const m = $("machine"); m.style.setProperty("--cs", slCS + "px"); m.innerHTML = ""; slReels = [];
-  m.className = "machine" + (c.hold ? " cs" : "") + (c.ways ? " sh" : ""); $("cs_jp").classList.toggle("on", !!c.hold); $("sh_jp").classList.toggle("on", !!c.ways); csJp();
+  m.className = "machine" + (c.hold ? " cs" : "") + (c.ways ? " sh" : "") + (SLICON[k] ? " th-" + k : "");
+  { const tt = $("sl_title"); tt.className = "sltitle" + (SLICON[k] ? " on " + k : ""); tt.textContent = SLTITLE[k] || ""; } $("cs_jp").classList.toggle("on", !!c.hold); $("sh_jp").classList.toggle("on", !!c.ways); csJp();
   for (let r = 0; r < c.reels; r++) {
     const reel = document.createElement("div"); reel.className = "reel"; reel.style.height = `calc(var(--cs) * ${c.rows})`;
     const rs = document.createElement("div"); rs.className = "rs";
