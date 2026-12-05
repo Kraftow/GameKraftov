@@ -1567,6 +1567,7 @@ slots.forEach((s, i) => s.onclick = async () => {
 });
 
 // ---------- Слоты ----------
+let slAnim = false, slFins = [];
 let SL = null, slKey = "fruit", slBusy = false, slCS = 70, slReels = [];
 let autoOn = false, autoLeft = 0, slOk = false;   // автопрокрут слотов
 const slTurbo = {};                                   // режим «Турбо» запоминается отдельно для каждого слота
@@ -1692,7 +1693,7 @@ const csSyms = (c, ci) => (c.hold && ci === 1) ? c.symbols.filter(x => !x.starts
 function slAnimate(c, grid, turbo, mults) {
   const down = !!c.hold;                                          // «Монетный удар»: прокрут сверху вниз, барабаны встают по очереди
   const tease = down && grid.some(r => r[0].startsWith("c:")) && grid.some(r => r[1] === "STRIKE");   // монета + Strike -> интрига на 3-м барабане
-  const machine = $("machine"), durOf = ci => down ? (turbo ? 0.3 + ci * 0.14 : 1.0 + ci * 0.55) : (turbo ? 0.3 + ci * 0.07 : 1.0 + ci * 0.3);
+  const machine = $("machine"), durOf = ci => down ? (turbo ? 0.45 + ci * 0.14 : 2.2 + ci * 0.9) : (turbo ? 0.45 + ci * 0.08 : 2.4 + ci * 0.7);
   if (tease) {
     setTimeout(() => {                                            // первые два барабана встали: подсвечиваем монету, Strike и 3-й барабан
       slReels[0].firstChild.querySelectorAll(".cnd:not(.st)").forEach(e => e.parentElement.classList.add("hit"));
@@ -1701,20 +1702,23 @@ function slAnimate(c, grid, turbo, mults) {
       tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium");
     }, durOf(1) * 1000 + 80);
   }
+  slFins = []; slAnim = true; $("sl_spin").textContent = "⏹ Стоп"; $("sl_spin").disabled = false;
   return Promise.all(slReels.map((reel, ci) => new Promise(done => {
     const mOf = ri => (mults ? mults[ri][ci] : 1);
     const rs = reel.firstChild, cur = [...rs.children].map(x => [x.dataset.s, +x.dataset.m || 1]);
     const slow = tease && ci === 2;
-    const n = down ? (slow ? (turbo ? 14 : 36) : turbo ? 5 : 9 + ci * 5) : (turbo ? 5 : 14 + ci * 6);   // сколько символов «пролетит» мимо
+    const n = down ? (slow ? (turbo ? 22 : 64) : turbo ? 6 : 18 + ci * 8) : (turbo ? 6 : 24 + ci * 9);   // сколько символов «пролетит» мимо
     const fin = grid.map((r, ri) => [r[ci], mOf(ri)]), mid = Array.from({ length: n }, () => [rnd(csSyms(c, ci)), 1]);
     const col = down ? [...fin, ...mid, ...cur] : [...cur, ...mid, ...fin];
-    const dur = slow ? (turbo ? 1.6 : 4.2) : durOf(ci), full = (c.rows + n) * slCS;
+    const dur = slow ? (turbo ? 2.5 : 6.5) : durOf(ci), full = (c.rows + n) * slCS;
     rs.style.transition = "none"; rs.style.transform = down ? `translateY(${-full}px)` : "translateY(0)";
     rs.replaceChildren(...col.map(([s, m]) => mkSym(s, m))); reel.classList.add("blur");
     void rs.offsetHeight;
-    rs.style.transition = `transform ${dur}s ${down ? "cubic-bezier(.3,.75,.35,1.06)" : "cubic-bezier(.22,.8,.25,1)"}`;
+    rs.style.transition = `transform ${dur}s ${down ? "cubic-bezier(.35,.6,.3,1.04)" : "cubic-bezier(.3,.55,.25,1)"}`;
     rs.style.transform = down ? "translateY(0)" : `translateY(${-full}px)`;
-    setTimeout(() => {
+    let fd = false, tm = null;
+    const finish = () => {
+      if (fd) return; fd = true;
       rs.style.transition = "none"; rs.replaceChildren(...fin.map(([s, m]) => mkSym(s, m))); rs.style.transform = "translateY(0)";
       reel.classList.remove("blur");
       SFX.reel();
@@ -1723,8 +1727,10 @@ function slAnimate(c, grid, turbo, mults) {
         slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
       }
       done();
-    }, dur * 1000 + 40);
-  })));
+    };
+    tm = setTimeout(finish, dur * 1000 + 40);
+    slFins.push(() => { if (fd) return; clearTimeout(tm); rs.style.transition = "transform .25s ease-out"; rs.style.transform = down ? "translateY(0)" : `translateY(${-full}px)`; tm = setTimeout(finish, 280 + ci * 70); });
+  }))).then(() => { slAnim = false; slFins = []; $("sl_spin").textContent = "🎰 Крутить"; $("sl_spin").disabled = true; });
 }
 
 // фото с тремя собаками по центру экрана («БОНУСНЫЙ РАУНД»); закрывается само или по касанию
@@ -1971,7 +1977,7 @@ async function rkPick(p) {
   else { SFX.lose(); rkShow(null); $("sl_win").textContent = `🃏 ${cn} — не угадали 💀`; }
 }
 $("rk_red").onclick = () => rkPick("red"); $("rk_black").onclick = () => rkPick("black"); $("rk_take").onclick = () => rkPick("take");
-$("sl_spin").onclick = () => { if (!autoOn) slSpin(); };
+$("sl_spin").onclick = () => { if (slAnim) { SFX.click(); slFins.forEach(f => f()); slFins = []; return; } if (!autoOn) slSpin(); };
 
 // ---------- Автопрокрут: крутит подряд выбранное число раз, пока хватает монет ----------
 function autoUI() {
