@@ -1043,14 +1043,48 @@ const SFX = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(t);
   }
-  const unlock = () => { if (!muted && AC) { if (!ctx) try { ctx = new AC(); } catch (e) {} if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); } };
+  // ---- фоновая музыка слотов (простой секвенсор на Web Audio) ----
+  const THEMES = {
+    superhot: { bpm: 118, lead: "triangle", bass: "square", lv: 0.035, bv: 0.03,       // весёлый «фруктовый» аркадный мотив, до-мажор
+      lead_n: [72,76,79,76, 74,77,81,77, 72,76,79,84, 83,79,76,79], bass_n: [48,48,55,55, 53,53,57,57, 48,48,55,55, 55,55,50,50] },
+    coinstrike: { bpm: 132, lead: "sawtooth", bass: "sawtooth", lv: 0.022, bv: 0.04, lp: 1500,   // драйвовый электро-мотив, ля-минор
+      lead_n: [69,0,72,0, 76,0,72,0, 69,0,72,76, 81,79,76,72], bass_n: [45,45,45,45, 41,41,41,41, 43,43,43,43, 40,40,40,40] },
+  };
+  let want = null, mTimer = null, mStep = 0, mNext = 0, mName = null;
+  const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+  function note(f, dur, type, vol, t, lp) {
+    const c = ctx, o = c.createOscillator(), g = c.createGain(); let out = g;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (lp) { const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = lp; o.connect(fl); fl.connect(g); } else o.connect(g);
+    g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function tick() {
+    const T = THEMES[mName]; if (!T || !ctx || muted) return;
+    const beat = 60 / T.bpm / 2;
+    while (mNext < ctx.currentTime + 0.3) {
+      const i = mStep % 16, l = T.lead_n[i], b = T.bass_n[i];
+      if (l) note(mf(l), beat * 0.9, T.lead, T.lv, mNext, T.lp);
+      if (i % 2 === 0) note(mf(b - 12), beat * 1.8, T.bass, T.bv, mNext, 600);
+      if (i % 4 === 2) note(mf(100), 0.03, "square", 0.012, mNext);   // «хэт»
+      mNext += beat; mStep++;
+    }
+  }
+  function startMusic() {
+    stopMusic(); if (!want || muted || !AC) return;
+    const c = ready(); if (!c) return;
+    mName = want; mStep = 0; mNext = c.currentTime + 0.1; mTimer = setInterval(tick, 120);
+  }
+  function stopMusic() { if (mTimer) clearInterval(mTimer); mTimer = null; mName = null; }
+  document.addEventListener("visibilitychange", () => { document.hidden ? stopMusic() : startMusic(); });
+  const unlock = () => { if (!muted && AC) { if (!ctx) try { ctx = new AC(); } catch (e) {} if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); if (want && !mTimer) startMusic(); } };
   ["touchstart", "pointerdown", "click"].forEach(ev => document.addEventListener(ev, unlock, { passive: true, capture: true }));
   return {
     get muted() { return muted; },
     toggle() {
       muted = !muted;
       try { localStorage.setItem("sfx_mute", muted ? "1" : "0"); } catch (e) {}
-      if (!muted) { unlock(); this.click(); }
+      if (!muted) { unlock(); this.click(); startMusic(); } else stopMusic();
       return muted;
     },
     click() { tone(620, 0.045, "triangle", 0.08, 0, 320); },
@@ -1062,6 +1096,13 @@ const SFX = (() => {
     boom()  { noise(0.45, 0.25, 0, 500); tone(140, 0.38, "sawtooth", 0.18, 0, 35); },
     lose()  { tone(330, 0.14, "triangle", 0.11, 0, 260); tone(240, 0.22, "triangle", 0.11, 0.12, 160); },
     win()   { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, "triangle", 0.13, i * 0.07)); },
+    spin()  { noise(0.5, 0.07, 0, 2200); tone(180, 0.5, "sawtooth", 0.04, 0, 520); },
+    jackpot(){ for (let i = 0; i < 14; i++) { tone(784 * Math.pow(1.0595, [0,4,7,12,16,19,24][i % 7]), 0.22, "triangle", 0.12, i * 0.09); tone(392, 0.22, "sine", 0.08, i * 0.09); } noise(0.8, 0.1, 0.3, 4000); },
+    x2()    { tone(300, 0.5, "sawtooth", 0.08, 0, 1200); [880, 1108, 1318, 1760].forEach((f, i) => tone(f, 0.2, "square", 0.06, 0.2 + i * 0.06)); },
+    strike(){ noise(0.35, 0.2, 0, 5000); tone(1400, 0.3, "sawtooth", 0.12, 0, 120); tone(70, 0.5, "sine", 0.2, 0.05, 40); },
+    collect(){ tone(660, 0.12, "square", 0.07, 0, 990); tone(990, 0.16, "triangle", 0.1, 0.08); },
+    music(name) { want = name; startMusic(); },
+    stopMusic() { want = null; stopMusic(); },
     bigWin(){ [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => { tone(f, 0.28, "triangle", 0.15, i * 0.08); tone(f * 0.5, 0.28, "sine", 0.09, i * 0.08); }); },
   };
 })();
@@ -1223,6 +1264,7 @@ const $ = id => document.getElementById(id);
 function setBal(v) { $("bal").textContent = v.toLocaleString("ru-RU"); window._bal = v; }
 // страницы: 1 — меню, 2 — экран игры, 3 — админ, 4 — друзья, 5 — профиль
 function showPage(n) {
+  if (n !== 2) SFX.stopMusic();
   [1,2,3,4,5].forEach(i => $("p"+i).classList.toggle("on", i===n));
   [1,3,4,5].forEach(i => $("n"+i).classList.toggle("on", i===n || (n===2 && i===1)));
   $("topbar").style.display = n===3 ? "none" : "flex";
@@ -1283,7 +1325,7 @@ $("flip").onclick = async () => {
 const GAME_TITLES = { 1:"🥟 Пельмень / Тапок", 2:"🃏 21 (Очко)", 3:"❌⭕ Крестики-нолики", 4:"🥤 Наперстки", 5:"🎰 Слоты", 6:"♠️ Видео-покер", 7:"💣 Минное поле", 8:"🌀 Твист" };
 function openGame(n, slotKey) {
   SFX.click();
-  showPage(2);
+  showPage(2); if (n !== 5) SFX.stopMusic();
   [1,2,3,4,5,6,7,8].forEach(i => $("gc"+i).style.display = i===n ? "block" : "none");
   $("gtitle").textContent = GAME_TITLES[n];
   if (n===2) bjLoad();
@@ -1591,7 +1633,7 @@ $("slbet").addEventListener("input", csJp);
 function slSelect(k) {
   if (slBusy || !SL) return;
   if (autoOn) autoStop("Автопрокрут остановлен");
-  slKey = k; const c = SL[k]; document.querySelectorAll(".cscnt").forEach(e => e.remove());
+  slKey = k; const c = SL[k]; SFX.music(k === "superhot" || k === "coinstrike" ? k : null); document.querySelectorAll(".cscnt").forEach(e => e.remove());
   document.querySelectorAll(".slchip").forEach(x => x.classList.toggle("on", x.dataset.k === k));
   // размер ячейки подгоняем под ширину экрана
   const inner = Math.min(360, window.innerWidth - 32) - 32 - 26 - (c.reels - 1) * 6;
@@ -1705,7 +1747,7 @@ async function slSpin() {
   if (free && bet < c.min_bet) { msg.textContent = `В этом слоте ставка от ${c.min_bet} 🪙, а у фриспина ${bet} 🪙 — выберите другой слот`; return; }
   if (!free && (!bet || bet < c.min_bet)) { msg.textContent = `Минимальная ставка в этом слоте: ${c.min_bet} 🪙`; return; }
   if (!free && bet > (window._bal || 0)) { msg.textContent = "Недостаточно монет 🪙"; return; }
-  rkShow(null); slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none"; SFX.click();
+  rkShow(null); SFX.spin(); slBusy = true; $("sl_spin").disabled = true; msg.textContent = ""; win.textContent = ""; win.className = "slwin"; $("sl_bonus").style.display = "none"; SFX.click();
   slReels.forEach(r => [...r.firstChild.children].forEach(x => x.classList.remove("hit")));
   csBet = Math.max(bet, 1); csJp();
   const mch = $("machine");
@@ -1763,6 +1805,7 @@ async function slSpin() {
     const coinEl = (v, j, fresh) => { const d = mkSym("c:" + (j || v)); if (fresh) d.classList.add("new"); return d; };
     const blank = () => { const d = document.createElement("div"); d.className = "sy bolt"; d.dataset.s = "·"; d.dataset.m = 1; return d; };
     const strikeVal = (el, v) => {                    // сумма на Strike плавно «накручивается»
+      SFX.collect();
       const b = el.querySelector(".cnd b"), from = +el.dataset.v || 0, t0 = performance.now(), D = 700; el.dataset.v = v;
       el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
       const step = t => { const k = Math.min(1, (t - t0) / D); csFit(b, csFmt(Math.round((from + (v - from) * k) * bet))); if (k < 1) requestAnimationFrame(step); };
@@ -1781,7 +1824,7 @@ async function slSpin() {
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
     await wait(turbo && H.mode === "strike" ? 400 : 1500); clearHits();
     if (H.mode === "strike") {                        // Strike + монеты в основной игре
-      bb.style.display = "block"; bb.textContent = "⚡ COIN STRIKE!";
+      bb.style.display = "block"; bb.textContent = "⚡ COIN STRIKE!"; SFX.strike();
       H.coins.forEach(([r, ci]) => cellAt(r, ci).classList.add("coll"));
       await wait(turbo ? 300 : 1100);
       H.cells.forEach(([r, ci]) => strikeVal(cellAt(r, ci), H.total));
@@ -1888,11 +1931,11 @@ async function slSpin() {
   setBal(data.balance);
   hitWins(data.wins);
   rkShow(data.risk);
-  if (data.x2) { const d = document.createElement("div"); d.className = "shx2"; d.textContent = "x2"; mch.appendChild(d); setTimeout(() => d.remove(), 2200); }
+  if (data.x2) { const d = document.createElement("div"); SFX.x2(); d.className = "shx2"; d.textContent = "x2"; mch.appendChild(d); setTimeout(() => d.remove(), 2200); }
   if (data.jackpot) {
     const jn = { spade: "♠", heart: "♥", diamond: "♦", club: "♣" }[data.jackpot.suit], je = $("shj_" + data.jackpot.suit);
     if (je) je.parentElement.classList.add("hit"); setTimeout(() => je && je.parentElement.classList.remove("hit"), 5000);
-    SFX.bigWin(); win.classList.add("big");
+    SFX.jackpot(); win.classList.add("big");
     win.textContent = `🎰 ДЖЕКПОТ ${jn} x${data.jackpot.x}! +${data.payout.toLocaleString("ru-RU")} 🪙`;
     msg.textContent = `Джекпот ${jn}: +${data.jackpot.pay.toLocaleString("ru-RU")} 🪙` + (data.base_payout ? ` · линии: +${data.base_payout.toLocaleString("ru-RU")} 🪙` : "");
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
