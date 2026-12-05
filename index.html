@@ -182,6 +182,11 @@
   @keyframes goldpulse { to { box-shadow:0 0 30px #ffd76a; transform:scale(1.04); } }
 
   /* иконка колеса фортуны на баннере */
+  .wofcard { display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:20px; border:2px solid #ffd76a; cursor:pointer;
+             background:linear-gradient(160deg,#35208a,#150b33); box-shadow:0 0 26px #ffd76a44; animation:dpulse 2.2s ease-in-out infinite; }
+  .wofcard .wofi { position:relative; top:0; right:0; flex:none; width:72px; }
+  .wofcard .wc-t { flex:1; } .wofcard .wc-t b { display:block; font-size:18px; font-weight:900; } .wofcard .wc-t small { opacity:.8; font-size:12px; }
+  .wofcard button { margin:0; width:auto; max-width:none; padding:10px 14px; font-size:14px; }
   .wofi { position:absolute; top:8px; right:8px; z-index:3; width:78px; text-align:center; cursor:pointer; filter:drop-shadow(0 4px 10px #000b); }
   .wofi .disc { position:relative; width:64px; height:64px; margin:9px auto 0; border-radius:50%; border:4px solid #ffd76a;
                 box-shadow:0 0 0 2px #7a4a00, 0 0 22px #ffd76acc;
@@ -492,14 +497,10 @@
 
 <div id="p1" class="page on">
  <div class="lobby">
-  <div class="hero" id="hero_dogs">
-    <img src="/static/bonus.jpg" alt="">
-    <div class="hero-tag">🔥 ХИТ · ИКСЫ ДО x3000</div>
-    <div class="wofi" id="wof_icon"><div class="ptr"></div><div class="disc"><i></i></div><div class="lbl" id="wof_lbl">КОЛЕСО</div></div>
-    <div class="hero-txt">
-      <div><div class="hero-t">Собачья банда</div><div class="hero-s">15 бонусных вращений · лепреконы с иксами</div></div>
-      <button class="gold" type="button">ИГРАТЬ</button>
-    </div>
+  <div class="wofcard" id="wof_card" style="display:none">
+    <div class="wofi ready" id="wof_icon"><div class="ptr"></div><div class="disc"><i></i></div></div>
+    <div class="wc-t"><b>Колесо фортуны</b><small>Бесплатная попытка готова</small></div>
+    <button class="gold" type="button">КРУТИТЬ</button>
   </div>
 
   <div class="fsstrip" id="fs_strip" style="display:none"><span id="fs_strip_t"></span><b>Играть ›</b></div>
@@ -516,6 +517,11 @@
     <div id="qa_ref"><span class="qi">👥</span><span>Друзья<small>+<span class="rb">50</span> USDT за друга</small></span></div>
   </div>
 
+ </div>
+</div>
+
+<div id="p6" class="page">
+ <div class="lobby">
   <div class="sec">🎰 Слоты</div>
   <div class="grid">
     <div class="tile t-dogs" data-open="5" data-slot="dogs"><span class="bd hot">BONUS</span><div class="ic"><img src="/static/pug.png" alt=""></div><div class="tt">Собачья банда</div><div class="ts">5×3 · 10 линий · x3000</div></div>
@@ -998,6 +1004,7 @@
 
 <div class="bnav">
   <div id="n1" class="on"><b>🏠</b>Меню</div>
+  <div id="n6"><b>🎰</b>Игры</div>
   <div id="n4"><b>👥</b>Друзья</div>
   <div id="ncash"><b>💳</b>Касса</div>
   <div id="n5"><b>👤</b>Профиль</div>
@@ -1186,8 +1193,7 @@ function renderWheelState() {
   const ready = left <= 0;
   btn.disabled = !ready || spinning;
   timerEl.textContent = ready ? "" : `Следующая попытка через ${fmtLeft(left)}`;
-  document.getElementById("wof_icon").classList.toggle("ready", ready);
-  document.getElementById("wof_lbl").textContent = ready ? "КРУТИ!" : fmtLeft(left);
+  document.getElementById("wof_card").style.display = ready && !spinning ? "flex" : "none";
 }
 function startTimer() {
   clearInterval(tick); renderWheelState();
@@ -1279,8 +1285,8 @@ function setBal(v) { $("bal").textContent = v.toLocaleString("ru-RU"); window._b
 // страницы: 1 — меню, 2 — экран игры, 3 — админ, 4 — друзья, 5 — профиль
 function showPage(n) {
   if (n !== 2) SFX.stopMusic();
-  [1,2,3,4,5].forEach(i => $("p"+i).classList.toggle("on", i===n));
-  [1,3,4,5].forEach(i => $("n"+i).classList.toggle("on", i===n || (n===2 && i===1)));
+  [1,2,3,4,5,6].forEach(i => $("p"+i).classList.toggle("on", i===n));
+  [1,3,4,5,6].forEach(i => $("n"+i).classList.toggle("on", i===n || (n===2 && i===6)));
   $("topbar").style.display = n===3 ? "none" : "flex";
   if (n===3) { loadStats(); loadLog(); loadDeposits(); }
   if (n===4) loadRef();
@@ -1289,9 +1295,9 @@ function showPage(n) {
   window.scrollTo(0, 0);
   try { n === 1 ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
 }
-[1,3,4,5].forEach(i => $("n"+i).onclick = () => { SFX.click(); showPage(i); });
+[1,3,4,5,6].forEach(i => $("n"+i).onclick = () => { SFX.click(); showPage(i); });
 $("ncash").onclick = () => { SFX.click(); $("dep_open").click(); };
-try { tg.BackButton.onClick(() => showPage(1)); } catch (e) {}
+try { tg.BackButton.onClick(() => showPage($("p2").classList.contains("on") ? 6 : 1)); } catch (e) {}
 async function post(path, extra) {
   const r = await fetch(path, { method:"POST", headers:{"Content-Type":"application/json"},
                                 body: JSON.stringify({ initData: tg.initData, ...extra }) });
@@ -1350,8 +1356,7 @@ function openGame(n, slotKey) {
   if (n===5) { if (slotKey) slKey = slotKey; slLoad().then(() => slSelect(slKey)); renderPacks(); }
 }
 document.querySelectorAll("[data-open]").forEach(el => el.onclick = () => openGame(+el.dataset.open, el.dataset.slot));
-$("hero_dogs").onclick = () => openGame(5, "dogs");
-$("g_back").onclick = () => showPage(1);
+$("g_back").onclick = () => showPage(6);
 $("qa_ref").onclick = () => showPage(4);
 
 // ---------- Блэкджек ----------
@@ -2380,7 +2385,7 @@ function renderPacks() {
 $("fs_strip").onclick = () => openGame(5, "dogs");
 
 // ---------- колесо фортуны: иконка в меню ----------
-$("wof_icon").onclick = e => { e.stopPropagation(); $("wof_ov").classList.add("on"); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); };
+$("wof_card").onclick = () => { $("wof_ov").classList.add("on"); tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); };
 $("wof_x").onclick = () => $("wof_ov").classList.remove("on");
 
 // ---------- промокод игрока ----------
